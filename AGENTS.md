@@ -28,3 +28,17 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Vaidh frontend rules
+
+- Source of truth: `docs/specs/` (architecture, schema, API contracts, frontend plan). Never add an endpoint, field, error code or business rule that is not in them. Why: the FastAPI backend is built separately against the same documents.
+- Client-side SPA only: no `createServerFn`, no `src/routes/api/`, no loaders that fetch data, no Lovable Cloud/Supabase/Firebase, no secrets in the frontend. Why: the backend, database and auth already exist elsewhere.
+- No TanStack Query for app data; load with `lib/hooks/useAsync` and `useMutation`. Why: the architecture removes it from scope.
+- Layers: `src/routes/` files are thin and are the only router-specific code, plus `components/nav/AppLink.tsx`. `features/`, `lib/` and other components link through `<AppLink dest>` and take navigation callbacks as props. Why: a later move to Next.js rewrites only those files.
+- Components never call `fetch`. All calls go through `api` from `@/lib/api` (`VaidhApi` in `lib/api/contract.ts`), implemented twice: `lib/api/real/` and `lib/mock/backend/`. Only `lib/api/index.ts` imports either; `VITE_API_MODE` picks one. Add a method to the contract, real and mock together, one per documented endpoint.
+- The mock returns the contract's status and error codes (uniform 404 for non-members, 403 naming the permission, 409 clashes). Fixtures come from schema §6.
+- Permissions are read from the server (`my_permissions` on C3, `firm_role` on A3); the UI never derives them from a role.
+- The CSRF token lives in memory only (`lib/api/csrf.ts`). No session token is ever stored by the app.
+- WebSocket: only the endpoint, event names and close codes in `docs/specs/WEBSOCKET_NOTES.md` are known; message payloads are not specified. Build the REST transport first and never invent payload fields.
+- AI1–AI12 are not implemented in the backend: AI UI is a labelled placeholder, never a mock presented as working.
+- Build one stage of `docs/specs/VAIDH_FRONTEND_PLAN.md` at a time; `roadmap.md` tracks which are done.

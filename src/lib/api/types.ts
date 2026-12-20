@@ -1,0 +1,452 @@
+/**
+ * Shared schemas, hand-written from VAIDH_API_CONTRACTS_FINAL.md §2–§4.
+ * Do not add a field here that the contracts do not define.
+ */
+
+export type Uuid = string;
+/** ISO-8601 UTC, e.g. 2027-06-22T06:30:00Z (§1.1). */
+export type IsoTimestamp = string;
+export type Sha256 = string;
+
+// ---------- §2 Roles and permission codes ----------
+
+export type CaseRole = "partner" | "editor" | "reviewer";
+export type FirmRole = "partner" | "member" | "guest";
+
+export type CasePermission =
+  | "case.read"
+  | "case.upload"
+  | "doc.edit"
+  | "doc.comment"
+  | "review.request"
+  | "review.request_changes"
+  | "review.approve"
+  | "evidence.correct"
+  | "evidence.approve"
+  | "ai.use"
+  | "members.manage"
+  | "audit.read";
+
+/** Firm-level permission (from users.firm_role). */
+export type FirmPermission = "firm.partner";
+export type PermissionCode = CasePermission | FirmPermission;
+
+// ---------- §1.1 Pagination and money ----------
+
+export interface Page<T> {
+  items: T[];
+  next_cursor: string | null;
+}
+
+export interface PageQuery {
+  limit?: number;
+  cursor?: string;
+}
+
+export interface Money {
+  amount_minor: number;
+  currency: string;
+}
+
+// ---------- §3 Shared schemas ----------
+
+export interface UserRef {
+  id: Uuid;
+  display_name: string;
+  /** Present only where the caller may see it. */
+  email?: string;
+}
+
+export type BlockType = "paragraph" | "heading" | "list_item";
+
+export interface Run {
+  text: string;
+  bold: boolean;
+  italic: boolean;
+}
+
+export interface Block {
+  block_id: Uuid;
+  type: BlockType;
+  level: number | null;
+  /** Shape is not specified beyond `null` in §3; typed when the editor stage needs it. */
+  list: unknown;
+  lang: string;
+  runs: Run[];
+}
+
+/** A block inside a working copy also carries the working_version at which it last changed. */
+export interface WorkingBlock extends Block {
+  rev: number;
+}
+
+export type RevisionKind = "import" | "checkpoint" | "restore" | "merge" | "ai_accept";
+
+export interface RevisionSummary {
+  id: Uuid;
+  document_id: Uuid;
+  revision_no: number;
+  kind: RevisionKind;
+  branch_name: string;
+  author: UserRef;
+  change_note: string;
+  content_hash: Sha256;
+  parent_revision_id: Uuid | null;
+  merge_parent_revision_id: Uuid | null;
+  restored_from_revision_id: Uuid | null;
+  created_at: IsoTimestamp;
+}
+
+export interface Revision extends RevisionSummary {
+  content: Block[];
+}
+
+export interface Branch {
+  id: Uuid;
+  document_id: Uuid;
+  name: string;
+  is_default: boolean;
+  created_from_revision_id: Uuid;
+  head_revision_id: Uuid;
+  head_version: number;
+  working_version: number;
+  saved_version: number;
+  /** working_version > saved_version */
+  dirty: boolean;
+  created_by: UserRef;
+  created_at: IsoTimestamp;
+}
+
+export interface SourceFile {
+  id: Uuid;
+  case_id: Uuid;
+  source_group_id: Uuid;
+  source_key: string;
+  revision_no: number;
+  replaces_file_id: Uuid | null;
+  is_latest: boolean;
+  /** Derived: "Older version" when a later version replaces it, else null. */
+  label: string | null;
+  display_name: string;
+  folder_path: string;
+  original_filename: string;
+  media_type: string;
+  size_bytes: number;
+  sha256: Sha256;
+  uploaded_by: UserRef;
+  created_at: IsoTimestamp;
+}
+
+export interface Document {
+  id: Uuid;
+  case_id: Uuid;
+  folder_path: string;
+  title: string;
+  origin_source_file_id: Uuid | null;
+  created_by: UserRef;
+  created_at: IsoTimestamp;
+}
+
+export interface CommentQuote {
+  text: string;
+  start: number;
+  end: number;
+  prefix: string;
+  suffix: string;
+}
+
+export type CommentStatus = "open" | "resolved";
+export type AnchorStatus = "attached" | "passage_unresolved" | "block_unresolved";
+
+export interface Comment {
+  id: Uuid;
+  document_id: Uuid;
+  branch_id: Uuid;
+  anchor_revision_id: Uuid;
+  block_id: Uuid;
+  quote: CommentQuote;
+  parent_comment_id: Uuid | null;
+  body: string;
+  status: CommentStatus;
+  anchor_status: AnchorStatus;
+  unresolved_since_revision_id: Uuid | null;
+  carried_from_comment_id: Uuid | null;
+  review_request_id: Uuid | null;
+  author: UserRef;
+  resolved_by: UserRef | null;
+  resolved_at: IsoTimestamp | null;
+  created_at: IsoTimestamp;
+}
+
+/** Typed and tri-state: an unknown value is never 0 and never a string guess. */
+export type EvidenceValue =
+  | { state: "value"; date: string }
+  | { state: "value"; amount_minor: number; currency: string }
+  | { state: "value"; days: number }
+  | { state: "unknown"; unknown_reason: string };
+
+export interface EvidenceSource {
+  source_file_id: Uuid;
+  source_key: string;
+  revision_no: number;
+  is_latest: boolean;
+  label: string | null;
+  block_ordinal: number | null;
+  page: number | null;
+  quote: string;
+  quote_start: number;
+  quote_end: number;
+}
+
+export type EvidenceKind = "extracted" | "correction";
+
+export interface EvidenceEntry {
+  id: Uuid;
+  field_key: string;
+  kind: EvidenceKind;
+  value: EvidenceValue;
+  display_text: string;
+  /** null for a correction. */
+  qualifier: string | null;
+  /** null for a correction. */
+  source: EvidenceSource | null;
+  /** Set for a correction. */
+  note: string | null;
+  created_by: UserRef;
+  supersedes_entry_id: Uuid | null;
+  /** null unless a partner approved this exact value. */
+  approval: { approved_by: UserRef; approved_at: IsoTimestamp } | null;
+  created_at: IsoTimestamp;
+}
+
+export interface ConflictResolution {
+  choice: string;
+  chosen_block: Block | null;
+  reason: string;
+  retained_comment_ids: Uuid[];
+  resolved_by: UserRef;
+  resolved_at: IsoTimestamp;
+}
+
+export interface Conflict {
+  conflict_id: Uuid;
+  block_id: Uuid;
+  type: string;
+  clause_heading: string;
+  base: Block;
+  left: Block;
+  right: Block | null;
+  resolution: ConflictResolution | null;
+}
+
+export interface AutoMergedBlock {
+  block_id: Uuid;
+  taken_from: string;
+  change: string;
+}
+
+export interface Preview {
+  id: Uuid;
+  review_request_id: Uuid;
+  /** Target branch head. */
+  left_revision_id: Uuid;
+  /** Source branch head. */
+  right_revision_id: Uuid;
+  base_revision_id: Uuid;
+  engine_version: string;
+  inputs_hash: Sha256;
+  is_current: boolean;
+  conflicts: Conflict[];
+  auto_merged: AutoMergedBlock[];
+  resolution_version: number;
+  unresolved_conflict_ids: Uuid[];
+  is_complete: boolean;
+  result_hash: Sha256 | null;
+  created_at: IsoTimestamp;
+}
+
+export type ApprovalStatus = "active" | "superseded" | "consumed" | "revoked";
+
+export interface Approval {
+  id: Uuid;
+  review_request_id: Uuid;
+  preview_id: Uuid;
+  resolution_version: number;
+  left_revision_id: Uuid;
+  right_revision_id: Uuid;
+  base_revision_id: Uuid;
+  result_hash: Sha256;
+  approved_by: UserRef;
+  status: ApprovalStatus;
+  status_reason: string | null;
+  status_changed_at: IsoTimestamp | null;
+  merge_revision_id: Uuid | null;
+  created_at: IsoTimestamp;
+}
+
+export type ReviewState = "draft" | "in_review" | "changes_requested" | "approved" | "merged";
+export type StaleReason =
+  "left_head_changed" | "right_head_changed" | "result_changed" | "approver_access_lost";
+
+export interface ReviewRequest {
+  id: Uuid;
+  document_id: Uuid;
+  title: string;
+  description: string;
+  target_branch_id: Uuid;
+  source_branch_id: Uuid;
+  state: ReviewState;
+  state_version: number;
+  active_approval: Approval | null;
+  stale: { is_stale: boolean; reasons: StaleReason[] };
+  requested_by: UserRef;
+  merged_at: IsoTimestamp | null;
+  merged_by: UserRef | null;
+  merge_revision_id: Uuid | null;
+  created_at: IsoTimestamp;
+  updated_at: IsoTimestamp;
+}
+
+export type ProposalStatus = "pending_review" | "accepted" | "rejected" | "stale";
+
+export interface Proposal {
+  reply_id: Uuid;
+  attempt_no: number;
+  status: ProposalStatus;
+  stale_reason: string | null;
+  original_text: string;
+  proposed_text: string;
+  sources: { source_file_id: Uuid; block_ordinal: number; quote: string }[];
+  context_items: { item_id: Uuid; version: number; title: string }[];
+  applied_revision_id: Uuid | null;
+  created_at: IsoTimestamp;
+}
+
+export type AiRequestStatus =
+  "queued" | "running" | "waiting_for_review" | "completed" | "failed" | "cancelled";
+
+export interface AiRequest {
+  id: Uuid;
+  branch_id: Uuid;
+  requested_by: UserRef;
+  status: AiRequestStatus;
+  progress: number;
+  attempt_no: number;
+  instruction: string;
+  selection: { block_id: Uuid; start: number; end: number; text_hash: Sha256 };
+  provider_key: string;
+  failure_code: string | null;
+  proposal: Proposal | null;
+  created_at: IsoTimestamp;
+  updated_at: IsoTimestamp;
+  finished_at: IsoTimestamp | null;
+}
+
+export type AuditActor = { kind: "user"; user: UserRef } | { kind: "system" };
+
+export interface AuditEvent {
+  id: Uuid;
+  occurred_at: IsoTimestamp;
+  actor: AuditActor;
+  case_id: Uuid;
+  action: string;
+  outcome: string;
+  entity_type: string;
+  entity_id: Uuid;
+  document_id: Uuid | null;
+  branch_id: Uuid | null;
+  revision_id: Uuid | null;
+  details: Record<string, unknown>;
+}
+
+// ---------- §4.1 Authentication ----------
+
+export interface FirmRef {
+  id: Uuid;
+  name: string;
+  firm_role: FirmRole;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+/** A1 response. */
+export interface LoginResponse {
+  user: UserRef;
+  firm: FirmRef;
+  csrf_token: string;
+}
+
+export interface CaseMembershipSummary {
+  id: Uuid;
+  case_id: Uuid;
+  case_name: string;
+  external_ref: string;
+  role: CaseRole;
+  membership_version: number;
+}
+
+/** A3 response. Only active memberships appear. */
+export interface MeResponse {
+  user: UserRef;
+  firm: FirmRef;
+  csrf_token: string;
+  case_memberships: CaseMembershipSummary[];
+}
+
+// ---------- §4.2 Cases ----------
+
+export type CaseStatus = "open" | "closed";
+
+/** C1 list item. */
+export interface CaseSummary {
+  id: Uuid;
+  client_name: string;
+  external_ref: string;
+  name: string;
+  restricted: boolean;
+  status: CaseStatus;
+  my_role: CaseRole;
+}
+
+export interface CaseListQuery extends PageQuery {
+  status?: CaseStatus;
+}
+
+/** C2 request. */
+export interface CreateCaseRequest {
+  client_name: string;
+  external_ref: string;
+  name: string;
+  restricted: boolean;
+}
+
+/** C2 response: the case object plus the caller's new membership. */
+export interface CreateCaseResponse extends CaseSummary {
+  ai_enabled: boolean;
+  my_role: "partner";
+  membership_id: Uuid;
+}
+
+/** C3 response. */
+export interface CaseDetail {
+  id: Uuid;
+  client_name: string;
+  external_ref: string;
+  name: string;
+  restricted: boolean;
+  ai_enabled: boolean;
+  status: CaseStatus;
+  my_role: CaseRole;
+  membership_version: number;
+  my_permissions: CasePermission[];
+  updated_at: IsoTimestamp;
+}
+
+// ---------- §4.14 Health ----------
+
+export interface HealthResponse {
+  status: "ok";
+}

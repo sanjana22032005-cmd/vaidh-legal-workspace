@@ -10,33 +10,237 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as InviteRouteImport } from './routes/invite'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated.dashboard'
+import { Route as AuthenticatedCasesCaseIdRouteImport } from './routes/_authenticated.cases.$caseId'
+import { Route as AuthenticatedCasesCaseIdIndexRouteImport } from './routes/_authenticated.cases.$caseId.index'
+import { Route as AuthenticatedCasesCaseIdAuditRouteImport } from './routes/_authenticated.cases.$caseId.audit'
+import { Route as AuthenticatedCasesCaseIdEvidenceRouteImport } from './routes/_authenticated.cases.$caseId.evidence'
+import { Route as AuthenticatedCasesCaseIdMembersRouteImport } from './routes/_authenticated.cases.$caseId.members'
+import { Route as AuthenticatedCasesCaseIdSettingsRouteImport } from './routes/_authenticated.cases.$caseId.settings'
+import { Route as AuthenticatedCasesCaseIdWorkspaceRouteImport } from './routes/_authenticated.cases.$caseId.workspace'
+import { Route as AuthenticatedCasesCaseIdSourcesFileIdRouteImport } from './routes/_authenticated.cases.$caseId.sources.$fileId'
+import { Route as AuthenticatedCasesCaseIdDocumentsDocIdIndexRouteImport } from './routes/_authenticated.cases.$caseId.documents.$docId.index'
+import { Route as AuthenticatedCasesCaseIdDocumentsDocIdHistoryRouteImport } from './routes/_authenticated.cases.$caseId.documents.$docId.history'
+import { Route as AuthenticatedCasesCaseIdDocumentsDocIdReviewsIndexRouteImport } from './routes/_authenticated.cases.$caseId.documents.$docId.reviews.index'
+import { Route as AuthenticatedCasesCaseIdDocumentsDocIdReviewsReviewIdRouteImport } from './routes/_authenticated.cases.$caseId.documents.$docId.reviews.$reviewId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InviteRoute = InviteRouteImport.update({
+  id: '/invite',
+  path: '/invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedCasesCaseIdRoute =
+  AuthenticatedCasesCaseIdRouteImport.update({
+    id: '/cases/$caseId',
+    path: '/cases/$caseId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedCasesCaseIdIndexRoute =
+  AuthenticatedCasesCaseIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedCasesCaseIdRoute,
+  } as any)
+const AuthenticatedCasesCaseIdAuditRoute =
+  AuthenticatedCasesCaseIdAuditRouteImport.update({
+    id: '/audit',
+    path: '/audit',
+    getParentRoute: () => AuthenticatedCasesCaseIdRoute,
+  } as any)
+const AuthenticatedCasesCaseIdEvidenceRoute =
+  AuthenticatedCasesCaseIdEvidenceRouteImport.update({
+    id: '/evidence',
+    path: '/evidence',
+    getParentRoute: () => AuthenticatedCasesCaseIdRoute,
+  } as any)
+const AuthenticatedCasesCaseIdMembersRoute =
+  AuthenticatedCasesCaseIdMembersRouteImport.update({
+    id: '/members',
+    path: '/members',
+    getParentRoute: () => AuthenticatedCasesCaseIdRoute,
+  } as any)
+const AuthenticatedCasesCaseIdSettingsRoute =
+  AuthenticatedCasesCaseIdSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AuthenticatedCasesCaseIdRoute,
+  } as any)
+const AuthenticatedCasesCaseIdWorkspaceRoute =
+  AuthenticatedCasesCaseIdWorkspaceRouteImport.update({
+    id: '/workspace',
+    path: '/workspace',
+    getParentRoute: () => AuthenticatedCasesCaseIdRoute,
+  } as any)
+const AuthenticatedCasesCaseIdSourcesFileIdRoute =
+  AuthenticatedCasesCaseIdSourcesFileIdRouteImport.update({
+    id: '/sources/$fileId',
+    path: '/sources/$fileId',
+    getParentRoute: () => AuthenticatedCasesCaseIdRoute,
+  } as any)
+const AuthenticatedCasesCaseIdDocumentsDocIdIndexRoute =
+  AuthenticatedCasesCaseIdDocumentsDocIdIndexRouteImport.update({
+    id: '/documents/$docId/',
+    path: '/documents/$docId/',
+    getParentRoute: () => AuthenticatedCasesCaseIdRoute,
+  } as any)
+const AuthenticatedCasesCaseIdDocumentsDocIdHistoryRoute =
+  AuthenticatedCasesCaseIdDocumentsDocIdHistoryRouteImport.update({
+    id: '/documents/$docId/history',
+    path: '/documents/$docId/history',
+    getParentRoute: () => AuthenticatedCasesCaseIdRoute,
+  } as any)
+const AuthenticatedCasesCaseIdDocumentsDocIdReviewsIndexRoute =
+  AuthenticatedCasesCaseIdDocumentsDocIdReviewsIndexRouteImport.update({
+    id: '/documents/$docId/reviews/',
+    path: '/documents/$docId/reviews/',
+    getParentRoute: () => AuthenticatedCasesCaseIdRoute,
+  } as any)
+const AuthenticatedCasesCaseIdDocumentsDocIdReviewsReviewIdRoute =
+  AuthenticatedCasesCaseIdDocumentsDocIdReviewsReviewIdRouteImport.update({
+    id: '/documents/$docId/reviews/$reviewId',
+    path: '/documents/$docId/reviews/$reviewId',
+    getParentRoute: () => AuthenticatedCasesCaseIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/invite': typeof InviteRoute
+  '/login': typeof LoginRoute
+  '/dashboard': typeof AuthenticatedDashboardRoute
+  '/cases/$caseId': typeof AuthenticatedCasesCaseIdRouteWithChildren
+  '/cases/$caseId/audit': typeof AuthenticatedCasesCaseIdAuditRoute
+  '/cases/$caseId/evidence': typeof AuthenticatedCasesCaseIdEvidenceRoute
+  '/cases/$caseId/members': typeof AuthenticatedCasesCaseIdMembersRoute
+  '/cases/$caseId/settings': typeof AuthenticatedCasesCaseIdSettingsRoute
+  '/cases/$caseId/workspace': typeof AuthenticatedCasesCaseIdWorkspaceRoute
+  '/cases/$caseId/': typeof AuthenticatedCasesCaseIdIndexRoute
+  '/cases/$caseId/sources/$fileId': typeof AuthenticatedCasesCaseIdSourcesFileIdRoute
+  '/cases/$caseId/documents/$docId/history': typeof AuthenticatedCasesCaseIdDocumentsDocIdHistoryRoute
+  '/cases/$caseId/documents/$docId/': typeof AuthenticatedCasesCaseIdDocumentsDocIdIndexRoute
+  '/cases/$caseId/documents/$docId/reviews/$reviewId': typeof AuthenticatedCasesCaseIdDocumentsDocIdReviewsReviewIdRoute
+  '/cases/$caseId/documents/$docId/reviews/': typeof AuthenticatedCasesCaseIdDocumentsDocIdReviewsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/invite': typeof InviteRoute
+  '/login': typeof LoginRoute
+  '/dashboard': typeof AuthenticatedDashboardRoute
+  '/cases/$caseId/audit': typeof AuthenticatedCasesCaseIdAuditRoute
+  '/cases/$caseId/evidence': typeof AuthenticatedCasesCaseIdEvidenceRoute
+  '/cases/$caseId/members': typeof AuthenticatedCasesCaseIdMembersRoute
+  '/cases/$caseId/settings': typeof AuthenticatedCasesCaseIdSettingsRoute
+  '/cases/$caseId/workspace': typeof AuthenticatedCasesCaseIdWorkspaceRoute
+  '/cases/$caseId': typeof AuthenticatedCasesCaseIdIndexRoute
+  '/cases/$caseId/sources/$fileId': typeof AuthenticatedCasesCaseIdSourcesFileIdRoute
+  '/cases/$caseId/documents/$docId/history': typeof AuthenticatedCasesCaseIdDocumentsDocIdHistoryRoute
+  '/cases/$caseId/documents/$docId': typeof AuthenticatedCasesCaseIdDocumentsDocIdIndexRoute
+  '/cases/$caseId/documents/$docId/reviews/$reviewId': typeof AuthenticatedCasesCaseIdDocumentsDocIdReviewsReviewIdRoute
+  '/cases/$caseId/documents/$docId/reviews': typeof AuthenticatedCasesCaseIdDocumentsDocIdReviewsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/invite': typeof InviteRoute
+  '/login': typeof LoginRoute
+  '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/cases/$caseId': typeof AuthenticatedCasesCaseIdRouteWithChildren
+  '/_authenticated/cases/$caseId/audit': typeof AuthenticatedCasesCaseIdAuditRoute
+  '/_authenticated/cases/$caseId/evidence': typeof AuthenticatedCasesCaseIdEvidenceRoute
+  '/_authenticated/cases/$caseId/members': typeof AuthenticatedCasesCaseIdMembersRoute
+  '/_authenticated/cases/$caseId/settings': typeof AuthenticatedCasesCaseIdSettingsRoute
+  '/_authenticated/cases/$caseId/workspace': typeof AuthenticatedCasesCaseIdWorkspaceRoute
+  '/_authenticated/cases/$caseId/': typeof AuthenticatedCasesCaseIdIndexRoute
+  '/_authenticated/cases/$caseId/sources/$fileId': typeof AuthenticatedCasesCaseIdSourcesFileIdRoute
+  '/_authenticated/cases/$caseId/documents/$docId/history': typeof AuthenticatedCasesCaseIdDocumentsDocIdHistoryRoute
+  '/_authenticated/cases/$caseId/documents/$docId/': typeof AuthenticatedCasesCaseIdDocumentsDocIdIndexRoute
+  '/_authenticated/cases/$caseId/documents/$docId/reviews/$reviewId': typeof AuthenticatedCasesCaseIdDocumentsDocIdReviewsReviewIdRoute
+  '/_authenticated/cases/$caseId/documents/$docId/reviews/': typeof AuthenticatedCasesCaseIdDocumentsDocIdReviewsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/invite'
+    | '/login'
+    | '/dashboard'
+    | '/cases/$caseId'
+    | '/cases/$caseId/audit'
+    | '/cases/$caseId/evidence'
+    | '/cases/$caseId/members'
+    | '/cases/$caseId/settings'
+    | '/cases/$caseId/workspace'
+    | '/cases/$caseId/'
+    | '/cases/$caseId/sources/$fileId'
+    | '/cases/$caseId/documents/$docId/history'
+    | '/cases/$caseId/documents/$docId/'
+    | '/cases/$caseId/documents/$docId/reviews/$reviewId'
+    | '/cases/$caseId/documents/$docId/reviews/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/invite'
+    | '/login'
+    | '/dashboard'
+    | '/cases/$caseId/audit'
+    | '/cases/$caseId/evidence'
+    | '/cases/$caseId/members'
+    | '/cases/$caseId/settings'
+    | '/cases/$caseId/workspace'
+    | '/cases/$caseId'
+    | '/cases/$caseId/sources/$fileId'
+    | '/cases/$caseId/documents/$docId/history'
+    | '/cases/$caseId/documents/$docId'
+    | '/cases/$caseId/documents/$docId/reviews/$reviewId'
+    | '/cases/$caseId/documents/$docId/reviews'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authenticated'
+    | '/invite'
+    | '/login'
+    | '/_authenticated/dashboard'
+    | '/_authenticated/cases/$caseId'
+    | '/_authenticated/cases/$caseId/audit'
+    | '/_authenticated/cases/$caseId/evidence'
+    | '/_authenticated/cases/$caseId/members'
+    | '/_authenticated/cases/$caseId/settings'
+    | '/_authenticated/cases/$caseId/workspace'
+    | '/_authenticated/cases/$caseId/'
+    | '/_authenticated/cases/$caseId/sources/$fileId'
+    | '/_authenticated/cases/$caseId/documents/$docId/history'
+    | '/_authenticated/cases/$caseId/documents/$docId/'
+    | '/_authenticated/cases/$caseId/documents/$docId/reviews/$reviewId'
+    | '/_authenticated/cases/$caseId/documents/$docId/reviews/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  InviteRoute: typeof InviteRoute
+  LoginRoute: typeof LoginRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +252,182 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invite': {
+      id: '/invite'
+      path: '/invite'
+      fullPath: '/invite'
+      preLoaderRoute: typeof InviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/cases/$caseId': {
+      id: '/_authenticated/cases/$caseId'
+      path: '/cases/$caseId'
+      fullPath: '/cases/$caseId'
+      preLoaderRoute: typeof AuthenticatedCasesCaseIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/cases/$caseId/': {
+      id: '/_authenticated/cases/$caseId/'
+      path: '/'
+      fullPath: '/cases/$caseId/'
+      preLoaderRoute: typeof AuthenticatedCasesCaseIdIndexRouteImport
+      parentRoute: typeof AuthenticatedCasesCaseIdRoute
+    }
+    '/_authenticated/cases/$caseId/audit': {
+      id: '/_authenticated/cases/$caseId/audit'
+      path: '/audit'
+      fullPath: '/cases/$caseId/audit'
+      preLoaderRoute: typeof AuthenticatedCasesCaseIdAuditRouteImport
+      parentRoute: typeof AuthenticatedCasesCaseIdRoute
+    }
+    '/_authenticated/cases/$caseId/evidence': {
+      id: '/_authenticated/cases/$caseId/evidence'
+      path: '/evidence'
+      fullPath: '/cases/$caseId/evidence'
+      preLoaderRoute: typeof AuthenticatedCasesCaseIdEvidenceRouteImport
+      parentRoute: typeof AuthenticatedCasesCaseIdRoute
+    }
+    '/_authenticated/cases/$caseId/members': {
+      id: '/_authenticated/cases/$caseId/members'
+      path: '/members'
+      fullPath: '/cases/$caseId/members'
+      preLoaderRoute: typeof AuthenticatedCasesCaseIdMembersRouteImport
+      parentRoute: typeof AuthenticatedCasesCaseIdRoute
+    }
+    '/_authenticated/cases/$caseId/settings': {
+      id: '/_authenticated/cases/$caseId/settings'
+      path: '/settings'
+      fullPath: '/cases/$caseId/settings'
+      preLoaderRoute: typeof AuthenticatedCasesCaseIdSettingsRouteImport
+      parentRoute: typeof AuthenticatedCasesCaseIdRoute
+    }
+    '/_authenticated/cases/$caseId/workspace': {
+      id: '/_authenticated/cases/$caseId/workspace'
+      path: '/workspace'
+      fullPath: '/cases/$caseId/workspace'
+      preLoaderRoute: typeof AuthenticatedCasesCaseIdWorkspaceRouteImport
+      parentRoute: typeof AuthenticatedCasesCaseIdRoute
+    }
+    '/_authenticated/cases/$caseId/sources/$fileId': {
+      id: '/_authenticated/cases/$caseId/sources/$fileId'
+      path: '/sources/$fileId'
+      fullPath: '/cases/$caseId/sources/$fileId'
+      preLoaderRoute: typeof AuthenticatedCasesCaseIdSourcesFileIdRouteImport
+      parentRoute: typeof AuthenticatedCasesCaseIdRoute
+    }
+    '/_authenticated/cases/$caseId/documents/$docId/': {
+      id: '/_authenticated/cases/$caseId/documents/$docId/'
+      path: '/documents/$docId'
+      fullPath: '/cases/$caseId/documents/$docId/'
+      preLoaderRoute: typeof AuthenticatedCasesCaseIdDocumentsDocIdIndexRouteImport
+      parentRoute: typeof AuthenticatedCasesCaseIdRoute
+    }
+    '/_authenticated/cases/$caseId/documents/$docId/history': {
+      id: '/_authenticated/cases/$caseId/documents/$docId/history'
+      path: '/documents/$docId/history'
+      fullPath: '/cases/$caseId/documents/$docId/history'
+      preLoaderRoute: typeof AuthenticatedCasesCaseIdDocumentsDocIdHistoryRouteImport
+      parentRoute: typeof AuthenticatedCasesCaseIdRoute
+    }
+    '/_authenticated/cases/$caseId/documents/$docId/reviews/': {
+      id: '/_authenticated/cases/$caseId/documents/$docId/reviews/'
+      path: '/documents/$docId/reviews'
+      fullPath: '/cases/$caseId/documents/$docId/reviews/'
+      preLoaderRoute: typeof AuthenticatedCasesCaseIdDocumentsDocIdReviewsIndexRouteImport
+      parentRoute: typeof AuthenticatedCasesCaseIdRoute
+    }
+    '/_authenticated/cases/$caseId/documents/$docId/reviews/$reviewId': {
+      id: '/_authenticated/cases/$caseId/documents/$docId/reviews/$reviewId'
+      path: '/documents/$docId/reviews/$reviewId'
+      fullPath: '/cases/$caseId/documents/$docId/reviews/$reviewId'
+      preLoaderRoute: typeof AuthenticatedCasesCaseIdDocumentsDocIdReviewsReviewIdRouteImport
+      parentRoute: typeof AuthenticatedCasesCaseIdRoute
+    }
   }
 }
 
+interface AuthenticatedCasesCaseIdRouteChildren {
+  AuthenticatedCasesCaseIdAuditRoute: typeof AuthenticatedCasesCaseIdAuditRoute
+  AuthenticatedCasesCaseIdEvidenceRoute: typeof AuthenticatedCasesCaseIdEvidenceRoute
+  AuthenticatedCasesCaseIdMembersRoute: typeof AuthenticatedCasesCaseIdMembersRoute
+  AuthenticatedCasesCaseIdSettingsRoute: typeof AuthenticatedCasesCaseIdSettingsRoute
+  AuthenticatedCasesCaseIdWorkspaceRoute: typeof AuthenticatedCasesCaseIdWorkspaceRoute
+  AuthenticatedCasesCaseIdIndexRoute: typeof AuthenticatedCasesCaseIdIndexRoute
+  AuthenticatedCasesCaseIdSourcesFileIdRoute: typeof AuthenticatedCasesCaseIdSourcesFileIdRoute
+  AuthenticatedCasesCaseIdDocumentsDocIdHistoryRoute: typeof AuthenticatedCasesCaseIdDocumentsDocIdHistoryRoute
+  AuthenticatedCasesCaseIdDocumentsDocIdIndexRoute: typeof AuthenticatedCasesCaseIdDocumentsDocIdIndexRoute
+  AuthenticatedCasesCaseIdDocumentsDocIdReviewsReviewIdRoute: typeof AuthenticatedCasesCaseIdDocumentsDocIdReviewsReviewIdRoute
+  AuthenticatedCasesCaseIdDocumentsDocIdReviewsIndexRoute: typeof AuthenticatedCasesCaseIdDocumentsDocIdReviewsIndexRoute
+}
+
+const AuthenticatedCasesCaseIdRouteChildren: AuthenticatedCasesCaseIdRouteChildren =
+  {
+    AuthenticatedCasesCaseIdAuditRoute: AuthenticatedCasesCaseIdAuditRoute,
+    AuthenticatedCasesCaseIdEvidenceRoute:
+      AuthenticatedCasesCaseIdEvidenceRoute,
+    AuthenticatedCasesCaseIdMembersRoute: AuthenticatedCasesCaseIdMembersRoute,
+    AuthenticatedCasesCaseIdSettingsRoute:
+      AuthenticatedCasesCaseIdSettingsRoute,
+    AuthenticatedCasesCaseIdWorkspaceRoute:
+      AuthenticatedCasesCaseIdWorkspaceRoute,
+    AuthenticatedCasesCaseIdIndexRoute: AuthenticatedCasesCaseIdIndexRoute,
+    AuthenticatedCasesCaseIdSourcesFileIdRoute:
+      AuthenticatedCasesCaseIdSourcesFileIdRoute,
+    AuthenticatedCasesCaseIdDocumentsDocIdHistoryRoute:
+      AuthenticatedCasesCaseIdDocumentsDocIdHistoryRoute,
+    AuthenticatedCasesCaseIdDocumentsDocIdIndexRoute:
+      AuthenticatedCasesCaseIdDocumentsDocIdIndexRoute,
+    AuthenticatedCasesCaseIdDocumentsDocIdReviewsReviewIdRoute:
+      AuthenticatedCasesCaseIdDocumentsDocIdReviewsReviewIdRoute,
+    AuthenticatedCasesCaseIdDocumentsDocIdReviewsIndexRoute:
+      AuthenticatedCasesCaseIdDocumentsDocIdReviewsIndexRoute,
+  }
+
+const AuthenticatedCasesCaseIdRouteWithChildren =
+  AuthenticatedCasesCaseIdRoute._addFileChildren(
+    AuthenticatedCasesCaseIdRouteChildren,
+  )
+
+interface AuthenticatedRouteChildren {
+  AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedCasesCaseIdRoute: typeof AuthenticatedCasesCaseIdRouteWithChildren
+}
+
+const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedCasesCaseIdRoute: AuthenticatedCasesCaseIdRouteWithChildren,
+}
+
+const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
+  AuthenticatedRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  InviteRoute: InviteRoute,
+  LoginRoute: LoginRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
