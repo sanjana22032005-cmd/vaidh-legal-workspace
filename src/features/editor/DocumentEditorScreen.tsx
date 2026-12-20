@@ -11,6 +11,7 @@ import {
   MessageSquarePlus,
   Save,
   ShieldAlert,
+  GitPullRequestArrow,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -456,6 +457,11 @@ export function DocumentEditorScreen({
           <Button variant="outline" asChild>
             <AppLink dest={{ to: "history", caseId, docId, branch: branch.id }}>
               <History aria-hidden /> Version history
+            </AppLink>
+          </Button>
+          <Button variant="outline" asChild>
+            <AppLink dest={{ to: "reviews", caseId, doc: docId }}>
+              <GitPullRequestArrow aria-hidden /> Reviews
             </AppLink>
           </Button>
         </div>

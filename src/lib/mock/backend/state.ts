@@ -13,6 +13,17 @@ import {
   documentSeeds,
   editOpSeeds,
   commentSeeds,
+  approvalSeeds,
+  correctionSeeds,
+  extractionSeeds,
+  previewSeeds,
+  reviewEventSeeds,
+  reviewSeeds,
+  type ApprovalRecord,
+  type EvidenceRecord,
+  type PreviewRecord,
+  type ReviewEventRecord,
+  type ReviewRecord,
   type CommentRecord,
   revisionSeeds,
   firms,
@@ -29,6 +40,7 @@ import {
   type SourceSeed,
   type UserRecord,
 } from "../fixtures";
+import { EXTRACTOR_VERSION, extractEvidence } from "./extractor";
 
 /** Stands in for the HttpOnly session cookie: holds a user id only, never a token. */
 const SESSION_KEY = "vaidh.mock.session";
@@ -51,12 +63,44 @@ export interface MockState {
   branches: BranchRecord[];
   editOps: EditOpRecord[];
   comments: CommentRecord[];
+  evidence: EvidenceRecord[];
+  reviews: ReviewRecord[];
+  previews: PreviewRecord[];
+  approvals: ApprovalRecord[];
+  reviewEvents: ReviewEventRecord[];
   /** Idempotency-Key replays: user + key → request fingerprint and stored result. */
   idempotency: Map<string, { fingerprint: string; result: Promise<unknown> }>;
   filesReady: Promise<void> | null;
   csrfToken: string | null;
   /** Used when sessionStorage is unavailable (tests). */
   memorySession: Uuid | null;
+}
+
+/** The extractions already run in the sample case, plus the seeded correction, oldest first. */
+function seedEvidence(): EvidenceRecord[] {
+  const extracted = extractionSeeds.flatMap((seed) => {
+    const source = sourceSeeds.find((file) => file.id === seed.source_file_id);
+    if (!source) return [];
+    return extractEvidence(source.blocks).map(
+      (candidate): EvidenceRecord => ({
+        ...candidate,
+        id: seed.ids[candidate.field_key],
+        case_id: source.case_id,
+        kind: "extracted",
+        source_file_id: source.id,
+        extractor_version: EXTRACTOR_VERSION,
+        note: null,
+        created_by: seed.created_by,
+        supersedes_entry_id: null,
+        approved_by: null,
+        approved_at: null,
+        approval_revoked_at: null,
+        approval_revoked_by: null,
+        created_at: seed.created_at,
+      }),
+    );
+  });
+  return [...extracted, ...correctionSeeds.map((record) => ({ ...record }))];
 }
 
 let state: MockState | null = null;
@@ -74,6 +118,11 @@ export function getState(): MockState {
     branches: branchSeeds.map((b) => ({ ...b })),
     editOps: editOpSeeds.map((o) => ({ ...o })),
     comments: commentSeeds.map((c) => ({ ...c })),
+    evidence: seedEvidence(),
+    reviews: reviewSeeds.map((r) => ({ ...r })),
+    previews: previewSeeds.map((p) => ({ ...p, resolutions: { ...p.resolutions } })),
+    approvals: approvalSeeds.map((a) => ({ ...a })),
+    reviewEvents: reviewEventSeeds.map((e) => ({ ...e })),
     idempotency: new Map(),
     filesReady: null,
     csrfToken: null,
@@ -85,7 +134,6 @@ export function getState(): MockState {
 /** Tests: start from the seed again. */
 export function resetMockState(options: { latencyMs?: number } = {}): void {
   state = null;
-  clockStartedAt = null;
   setCsrfToken(null);
   if (options.latencyMs !== undefined) latencyMs = options.latencyMs;
   try {
@@ -96,16 +144,15 @@ export function resetMockState(options: { latencyMs?: number } = {}): void {
 }
 
 /**
- * Mock only. The sample records are dated June 2027 (the case story in the schema), so new
- * records are stamped after them; otherwise a new reply would sort above the comment it answers.
+ * Mock only. The sample records are dated June 2026, in the past, so a record created now
+ * always sorts after them. Two records made in the same millisecond still get distinct,
+ * increasing timestamps.
  */
-const SAMPLE_CLOCK_START = Date.parse("2027-06-23T07:00:00Z");
-let clockStartedAt: number | null = null;
+let lastStamp = 0;
 
 export function mockNow(): string {
-  const real = Date.now();
-  clockStartedAt ??= real;
-  return new Date(Math.max(real, SAMPLE_CLOCK_START + (real - clockStartedAt))).toISOString();
+  lastStamp = Math.max(Date.now(), lastStamp + 1);
+  return new Date(lastStamp).toISOString();
 }
 
 export function delay(signal?: AbortSignal): Promise<void> {

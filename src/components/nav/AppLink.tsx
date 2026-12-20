@@ -10,6 +10,8 @@ import type { CaseTab, Destination } from "@/lib/nav";
 const CASE_TAB_ROUTE = {
   workspace: "/cases/$caseId/workspace",
   evidence: "/cases/$caseId/evidence",
+  reviews: "/cases/$caseId/reviews",
+  merges: "/cases/$caseId/merges",
   members: "/cases/$caseId/members",
   settings: "/cases/$caseId/settings",
   audit: "/cases/$caseId/audit",
@@ -78,6 +80,29 @@ export function AppLink({ dest, children, ...rest }: AppLinkProps) {
             ...(dest.rev ? { rev: dest.rev } : {}),
             ...(dest.compare ? { compare: dest.compare } : {}),
           }}
+          {...rest}
+        >
+          {children}
+        </Link>
+      );
+    case "evidence":
+      return (
+        <Link to="/cases/$caseId/evidence" params={{ caseId: dest.caseId }} search={dest.entry ? { entry: dest.entry } : {}} {...rest}>
+          {children}
+        </Link>
+      );
+    case "reviews":
+      return (
+        <Link to="/cases/$caseId/reviews" params={{ caseId: dest.caseId }} search={dest.doc ? { doc: dest.doc } : {}} {...rest}>
+          {children}
+        </Link>
+      );
+    case "review":
+      return (
+        <Link
+          to="/cases/$caseId/documents/$docId/reviews/$reviewId"
+          params={{ caseId: dest.caseId, docId: dest.docId, reviewId: dest.reviewId }}
+          search={dest.tab ? { tab: dest.tab } : {}}
           {...rest}
         >
           {children}

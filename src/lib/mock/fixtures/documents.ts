@@ -162,11 +162,11 @@ const revision = (
 });
 
 export const revisionSeeds: readonly RevisionRecord[] = [
-  revision(R1, 1, "import", "main", U_MAYA, "Imported from 01_acquisition_agreement_v1.docx", null, null, r1, "2027-06-15T05:00:00Z"),
-  revision(R2, 2, "checkpoint", "arjun-liability-cap", U_ARJUN, "Liability cap to INR 4,000,000", R1, null, r2, "2027-06-19T10:30:00Z"),
-  revision(R3, 3, "checkpoint", "nisha-liability-wording", U_NISHA, "Fraud carve-out; drafting note on notice", R1, null, r3, "2027-06-20T06:15:00Z"),
-  revision(R4, 4, "checkpoint", "nisha-liability-wording", U_NISHA, "Fix typo in drafting note", R3, null, r4, "2027-06-22T05:40:00Z"),
-  revision(R5, 5, "merge", "arjun-liability-cap", U_MAYA, "Merge nisha-liability-wording into arjun-liability-cap", R2, R4, r5, "2027-06-22T07:00:00Z"),
+  revision(R1, 1, "import", "main", U_MAYA, "Imported from 01_acquisition_agreement_v1.docx", null, null, r1, "2026-06-15T05:00:00Z"),
+  revision(R2, 2, "checkpoint", "arjun-liability-cap", U_ARJUN, "Liability cap to INR 4,000,000", R1, null, r2, "2026-06-19T10:30:00Z"),
+  revision(R3, 3, "checkpoint", "nisha-liability-wording", U_NISHA, "Fraud carve-out; drafting note on notice", R1, null, r3, "2026-06-20T06:15:00Z"),
+  revision(R4, 4, "checkpoint", "nisha-liability-wording", U_NISHA, "Fix typo in drafting note", R3, null, r4, "2026-06-22T05:40:00Z"),
+  revision(R5, 5, "merge", "arjun-liability-cap", U_MAYA, "Merge nisha-liability-wording into arjun-liability-cap", R2, R4, r5, "2026-06-22T07:00:00Z"),
 ];
 
 const branch = (
@@ -201,9 +201,9 @@ const mainWorking = at(withBlock(withBlock(r1, liab("INR 4,000,000.")), CONF_EDI
 
 export const branchSeeds: readonly BranchRecord[] = [
   // main: 3 / 1, so it has changes that are not in a saved version.
-  branch(BR_MAIN, "main", R1, 1, mainWorking, 3, 1, U_MAYA, "2027-06-15T05:00:00Z"),
-  branch(BR_ARJUN, "arjun-liability-cap", R5, 3, at(r5, (b) => (b.block_id === B_LIAB || b.block_id === B_NOTE ? 5 : 1)), 5, 5, U_ARJUN, "2027-06-19T09:50:00Z"),
-  branch(BR_NISHA, "nisha-liability-wording", R4, 3, at(r4, (b) => (b.block_id === B_NOTE ? 4 : b.block_id === B_LIAB ? 2 : 1)), 4, 4, U_NISHA, "2027-06-20T05:30:00Z"),
+  branch(BR_MAIN, "main", R1, 1, mainWorking, 3, 1, U_MAYA, "2026-06-15T05:00:00Z"),
+  branch(BR_ARJUN, "arjun-liability-cap", R5, 3, at(r5, (b) => (b.block_id === B_LIAB || b.block_id === B_NOTE ? 5 : 1)), 5, 5, U_ARJUN, "2026-06-19T09:50:00Z"),
+  branch(BR_NISHA, "nisha-liability-wording", R4, 3, at(r4, (b) => (b.block_id === B_NOTE ? 4 : b.block_id === B_LIAB ? 2 : 1)), 4, 4, U_NISHA, "2026-06-20T05:30:00Z"),
 ];
 
 const op = (
@@ -235,8 +235,8 @@ const op = (
 
 /** The offline scenario on main: Nisha's INR 3,500,000 arrives after Arjun's INR 4,000,000. */
 export const editOpSeeds: readonly EditOpRecord[] = [
-  op(OP_1, C_ARJUN_1, U_ARJUN, 1, 2, liab("INR 4,000,000."), [], "2027-06-23T05:05:00Z"),
-  op(OP_2, C_MAYA_1, U_MAYA, 2, 3, CONF_EDIT, [], "2027-06-23T05:20:00Z"),
+  op(OP_1, C_ARJUN_1, U_ARJUN, 1, 2, liab("INR 4,000,000."), [], "2026-06-23T05:05:00Z"),
+  op(OP_2, C_MAYA_1, U_MAYA, 2, 3, CONF_EDIT, [], "2026-06-23T05:20:00Z"),
   op(
     OP_3,
     C_NISHA_1,
@@ -245,6 +245,6 @@ export const editOpSeeds: readonly EditOpRecord[] = [
     null,
     liab("INR 3,500,000."),
     [{ block_id: B_LIAB, reason: "block_changed", theirs: { ...liab("INR 4,000,000."), rev: 2 }, yours: liab("INR 3,500,000.") }],
-    "2027-06-23T06:10:00Z",
+    "2026-06-23T06:10:00Z",
   ),
 ];

@@ -5,19 +5,33 @@ Stages follow `docs/specs/VAIDH_FRONTEND_PLAN.md` §4. Each waits for the user's
 - [x] Stage 1: Foundation (shell, routes, API layer, mock, login, session guard, dashboard, create case)
 - [x] Stage 2: Case workspace and sources (W1, W2, S1–S6, PDF.js preview)
 - [x] Stage 3: Document editor (TipTap, block IDs, working copy over REST with 2-second polling, save version, edit conflicts, read-only mode, offline queue, new draft; D1, D2, B1, B3–B8)
-- [x] Stage 4: Version history page (timeline D3, version viewer D4, DOCX export D5, comparison X1, restore RS1), branches (list, create B2, guarded switching), comments in the editor (CM1–CM3: threads, replies, resolve/reopen, paragraph markers). Shapes follow docs/specs/openapi.json. Waiting for the user's review before Stage 5
-- [ ] Stage 5: Evidence extraction and review (E1–E5)
-- [ ] Stage 6: Comparison, three-way merge preview, review requests, partner approval and merge (V1–V9, X2–X4)
+- [x] Stage 4: Version history page (timeline D3, version viewer D4, DOCX export D5, comparison X1, restore RS1), branches (list, create B2, guarded switching), comments in the editor (CM1–CM3: threads, replies, resolve/reopen, paragraph markers). Shapes follow docs/specs/openapi.json. Approved 20 Dec
+- [x] Stage 5: Evidence (E1–E5): evidence page with summary, filters, search and table; extraction; corrections; partner approval and withdrawal; detail panel with source link
+- [x] Stage 6: Reviews and merge (X1–X4, V1–V9): case-wide reviews page, new review, review page (side-by-side comparison, three-way merge, conflict resolution, feedback, partner approval, merge), merge history. Shapes follow docs/specs/BACKEND_REFERENCE_STAGE5_6.md. Waiting for the user's review before Stage 7
 - [ ] Stage 7: Case members and invitations (/invite?token=…), case settings, audit log (M1–M4, I1–I4, C4, AU1)
 - [ ] Stage 8: AI assistance panel as a clearly labelled placeholder only (AI1–AI12 are not implemented in the backend; no mock AI presented as real)
-- [ ] Live collaboration and presence over WebSocket. Endpoint, event names and close codes are in docs/specs/WEBSOCKET_NOTES.md; message payloads are still not specified, so ask for them before building
+- [ ] Live collaboration and presence over WebSocket. Endpoint, events, close codes and (since 20 Dec, from the backend source) the message payloads are in docs/specs/WEBSOCKET_NOTES.md. Not started; needs the user's go-ahead
 - [ ] User settings and notifications (requested 20 Dec). The contracts have no endpoints for either (no profile, password change or notification API), so ask what these screens should show before building
 
 The user will send the complete backend and frontend ZIP (OpenAPI and backend documentation) before Stage 8; until then everything runs on the isolated sample services.
 
 The user wants the whole frontend finished before backend integration, one stage per approval: after each stage report pages, components, routes, tests and outstanding issues, then wait. By the end every navigation item must lead to a working page, with no blank pages or dead buttons.
 
+## Backend reachability
+
+No publicly reachable HTTPS backend is configured and the hosted preview must not call 127.0.0.1, so nothing has been run against FastAPI. The real services in `src/lib/api/real/` are written against the contracts and the backend source and tested only against a stubbed fetch. Never report a backend integration test as passed unless it ran against the real backend.
+
 ## Open questions for the backend (waiting on the user)
+
+- E4: the contracts say a withdrawn approval can be given again; the backend source refuses any entry whose `approved_at` was ever set. The app follows the source and explains the refusal.
+- E1 returns no trace of a withdrawn approval and no extractor version or method, so "revoked" counts and approval history cannot be shown from it (they are in the audit log, Stage 7).
+- E3: a correction has no qualifier (`qualifier` is always null), so the form cannot set proposed/stated on a correction.
+- E2 dedup: the unique index includes `block_ordinal` and `quote_start`, which are null for "clause absent"; in PostgreSQL nulls do not collide, so a re-run may add a second "clause absent" row. The sample service treats it as already present.
+- Evidence sources carry `source_file_id`, `source_key` and `revision_no` but no file name; the name is looked up in W1.
+- Reviews have no assigned reviewer and no submission timestamp; there is no case-wide list of reviews or merges (V2 is per draft), so the case pages call V2, V3 and X3 per draft and review.
+- X4 choices are `take_left | take_right | custom | delete`; there is no "keep both" (custom wording covers it). `resolved_by` is a user ID without a name.
+- B4/RS1: does saving a version supersede an active approval at once (contracts, sample service) or only mark it stale until the merge is tried (V3 `stale`, V8)? The app handles both.
+- The contracts' `<ReviewRequest>` (`active_approval`, `stale`), `<Preview>` (`is_current`, `unresolved_conflict_ids`) and conflict type `both_modified` differ from the backend source (`approvals[]` on V3, `modify_modify`). The app follows the source.
 
 - Which key in a 403 body names the missing permission? The client reads `required_permission`, then `permission`.
 - No endpoint returns one source file by ID, and search hits and evidence sources carry only `source_file_id`. The viewer finds the file's group through W1 and S3; a `source_group_id` on those objects, or a get-by-ID endpoint, would remove that.

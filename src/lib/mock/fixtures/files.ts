@@ -102,12 +102,12 @@ export const sourceSeeds: readonly SourceSeed[] = [
     original_filename: "01_acquisition_agreement_v1.docx",
     media_type: DOCX,
     uploaded_by: U_MAYA,
-    created_at: "2027-06-10T05:10:00Z",
+    created_at: "2026-06-10T05:10:00Z",
     blocks: blocks(
       "Acquisition Agreement",
       [PARTIES, RECITAL],
       [
-        ["1. Effective date", "This agreement takes effect on 15 June 2027."],
+        ["1. Effective date", "This agreement takes effect on 15 June 2026."],
         [
           "2. Liability cap",
           "The Seller's aggregate liability under this agreement shall not exceed INR 3,000,000. This amount is subject to negotiation and partner review.",
@@ -129,12 +129,12 @@ export const sourceSeeds: readonly SourceSeed[] = [
     original_filename: "07_acquisition_agreement_v2.docx",
     media_type: DOCX,
     uploaded_by: U_ARJUN,
-    created_at: "2027-06-19T09:45:00Z",
+    created_at: "2026-06-19T09:45:00Z",
     blocks: blocks(
       "Acquisition Agreement",
       [PARTIES, RECITAL],
       [
-        ["1. Effective date", "This agreement takes effect on 1 July 2027."],
+        ["1. Effective date", "This agreement takes effect on 1 July 2026."],
         ["2. Confidentiality", CONFIDENTIALITY],
         [
           "3. Liability cap",
@@ -160,7 +160,7 @@ export const sourceSeeds: readonly SourceSeed[] = [
     original_filename: "02_commercial_terms.pdf",
     media_type: PDF,
     uploaded_by: U_MAYA,
-    created_at: "2027-06-10T05:14:00Z",
+    created_at: "2026-06-10T05:14:00Z",
     blocks: blocks(
       "Commercial Terms",
       [
@@ -168,7 +168,7 @@ export const sourceSeeds: readonly SourceSeed[] = [
         "It is a working paper and does not amend the acquisition agreement.",
       ],
       [
-        ["1. Effective date", "The business team proposes 1 July 2027 as the effective date."],
+        ["1. Effective date", "The business team proposes 1 July 2026 as the effective date."],
         ["2. Liability", "The business team proposes INR 5,000,000 as the Seller's liability cap."],
         ["3. Notice period", "No notice period has been agreed."],
       ],
@@ -187,11 +187,11 @@ export const sourceSeeds: readonly SourceSeed[] = [
     original_filename: "03_bilingual_client_note.docx",
     media_type: DOCX,
     uploaded_by: U_ARJUN,
-    created_at: "2027-06-11T06:30:00Z",
+    created_at: "2026-06-11T06:30:00Z",
     blocks: blocks(
       "Client Note",
-      ["The client has asked that the agreement take effect from 1 July 2027."],
-      [["Hindi", "ग्राहक चाहता है कि समझौता 1 जुलाई 2027 से लागू हो।"]],
+      ["The client has asked that the agreement take effect from 1 July 2026."],
+      [["Hindi", "ग्राहक चाहता है कि समझौता 1 जुलाई 2026 से लागू हो।"]],
       false,
     ),
   },
@@ -207,7 +207,7 @@ export const sourceSeeds: readonly SourceSeed[] = [
     original_filename: "04_due_diligence_note.pdf",
     media_type: PDF,
     uploaded_by: U_ARJUN,
-    created_at: "2027-06-11T06:42:00Z",
+    created_at: "2026-06-11T06:42:00Z",
     blocks: blocks(
       "Due Diligence Note",
       ["This note summarises the points raised during due diligence on the Seller."],
@@ -236,7 +236,7 @@ export const sourceSeeds: readonly SourceSeed[] = [
     original_filename: "05_requested_amendments.docx",
     media_type: DOCX,
     uploaded_by: U_ARJUN,
-    created_at: "2027-06-19T08:20:00Z",
+    created_at: "2026-06-19T08:20:00Z",
     blocks: blocks(
       "Requested Amendments",
       ["The client requests the following changes to the acquisition agreement."],
@@ -259,7 +259,7 @@ export const sourceSeeds: readonly SourceSeed[] = [
     original_filename: "06_closing_checklist.pdf",
     media_type: PDF,
     uploaded_by: U_MAYA,
-    created_at: "2027-06-12T04:55:00Z",
+    created_at: "2026-06-12T04:55:00Z",
     blocks: blocks(
       "Closing Checklist",
       ["Items to be completed before closing."],
@@ -282,7 +282,7 @@ export const sourceSeeds: readonly SourceSeed[] = [
     original_filename: "08_aravali_restricted_dispute.pdf",
     media_type: PDF,
     uploaded_by: U_MAYA,
-    created_at: "2027-06-12T05:20:00Z",
+    created_at: "2026-06-12T05:20:00Z",
     blocks: blocks(
       "Aravali Research: Dispute Brief",
       ["This brief is restricted to the members of this case."],
@@ -307,7 +307,7 @@ export const sourceSeeds: readonly SourceSeed[] = [
     original_filename: "09_malabar_supplier_agreement.docx",
     media_type: DOCX,
     uploaded_by: U_LEENA,
-    created_at: "2027-06-12T07:05:00Z",
+    created_at: "2026-06-12T07:05:00Z",
     blocks: blocks(
       "Supplier Agreement",
       ["This agreement is made between Malabar Trading and the Supplier named in Schedule 1."],
@@ -330,7 +330,7 @@ export const documentSeeds: readonly DocumentRecord[] = [
     title: "Acquisition agreement (working draft)",
     origin_source_file_id: SF_AGR1,
     created_by: U_MAYA,
-    created_at: "2027-06-15T05:00:00Z",
+    created_at: "2026-06-15T05:00:00Z",
   },
 ];
 

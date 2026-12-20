@@ -86,16 +86,16 @@ const comment = (
 const fraud = quoteIn(`${LIAB}INR 4,000,000, excluding liability for fraud.`, "excluding liability for fraud");
 
 export const commentSeeds: readonly CommentRecord[] = [
-  comment(CMT_1, BR_ARJUN, R2, U_KABIR, "Please confirm this against the client's 19 June request.", "2027-06-21T08:10:00Z", {
+  comment(CMT_1, BR_ARJUN, R2, U_KABIR, "Please confirm this against the client's 19 June request.", "2026-06-21T08:10:00Z", {
     quote: quoteIn(`${LIAB}INR 4,000,000.`, "INR 4,000,000"),
   }),
-  comment(CMT_2, BR_ARJUN, R2, U_MAYA, "Confirmed. The client's email of 19 June asks for a cap of INR 4,000,000.", "2027-06-21T09:02:00Z", {
+  comment(CMT_2, BR_ARJUN, R2, U_MAYA, "Confirmed. The client's email of 19 June asks for a cap of INR 4,000,000.", "2026-06-21T09:02:00Z", {
     parent_comment_id: CMT_1,
   }),
-  comment(CMT_3, BR_NISHA, R3, U_NISHA, "Is a carve-out for fraud acceptable to the Buyer? It was not in the first draft.", "2027-06-20T06:40:00Z", {
+  comment(CMT_3, BR_NISHA, R3, U_NISHA, "Is a carve-out for fraud acceptable to the Buyer? It was not in the first draft.", "2026-06-20T06:40:00Z", {
     quote: fraud,
   }),
-  comment(CMT_4, BR_ARJUN, R5, U_NISHA, "Is a carve-out for fraud acceptable to the Buyer? It was not in the first draft.", "2027-06-22T07:00:00Z", {
+  comment(CMT_4, BR_ARJUN, R5, U_NISHA, "Is a carve-out for fraud acceptable to the Buyer? It was not in the first draft.", "2026-06-22T07:00:00Z", {
     quote: fraud,
     carried_from_comment_id: CMT_3,
   }),

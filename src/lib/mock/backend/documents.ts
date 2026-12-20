@@ -24,6 +24,7 @@ import { idempotent, isUuid, notFound, requireCase, userRef } from "./access";
 import { recomputeAnchors } from "./anchors";
 import { filesReady, sha256Hex, toSourceFile } from "./files";
 import { ROLE_PERMISSIONS } from "./permissions";
+import { openReviewIds, supersedeForMovedHead } from "./approvals";
 import { delay, fail, getState, mockNow, requireCsrf } from "./state";
 
 const MAX_OP_BYTES = 256 * 1024;
@@ -371,8 +372,7 @@ export const mockBranchesApi: Omit<BranchesApi, "create" | "restore"> = {
     return {
       ...toBranch(branch),
       open_edit_conflicts: getState().editOps.filter((op) => op.branch_id === branch.id && op.status === "conflicted").length,
-      // Reviews arrive with the review stage; the sample data has none open.
-      open_reviews: [],
+      open_reviews: openReviewIds(branch.id),
     };
   },
 
@@ -426,8 +426,7 @@ export const mockBranchesApi: Omit<BranchesApi, "create" | "restore"> = {
         unchanged: false,
         revision: await toRevisionSummary(revision),
         branch: toBranch(branch),
-        // Approvals arrive with the review stage; none exist in the sample data yet.
-        superseded_approval_ids: [],
+        superseded_approval_ids: supersedeForMovedHead(branch.id),
       };
     });
   },

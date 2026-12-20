@@ -4,7 +4,7 @@
  */
 
 export type Uuid = string;
-/** ISO-8601 UTC, e.g. 2027-06-22T06:30:00Z (§1.1). */
+/** ISO-8601 UTC, e.g. 2026-06-22T06:30:00Z (§1.1). */
 export type IsoTimestamp = string;
 export type Sha256 = string;
 
@@ -189,24 +189,38 @@ export interface Comment {
   created_at: IsoTimestamp;
 }
 
-/** Typed and tri-state: an unknown value is never 0 and never a string guess. */
-export type EvidenceValue =
-  | { state: "value"; date: string }
-  | { state: "value"; amount_minor: number; currency: string }
-  | { state: "value"; days: number }
-  | { state: "unknown"; unknown_reason: string };
+// ---------- Evidence (E1–E5) ----------
+// Shapes follow the backend source (files/evidence_service.py), which is narrower than §3.
 
+export type EvidenceFieldKey = "effective_date" | "liability_cap" | "notice_period";
+export type UnknownReason = "clause_absent" | "stated_undecided";
+export type EvidenceQualifier = "stated" | "proposed";
+
+/**
+ * Typed and tri-state: an unknown value is never 0 and never a string guess.
+ * Which of `date`, `amount_minor` + `currency` (INR in paise) or `days` is present follows
+ * the entry's `field_key`.
+ */
+export type EvidenceValue =
+  | { state: "value"; date: string | null }
+  | { state: "value"; amount_minor: number | null; currency: string | null }
+  | { state: "value"; days: number | null }
+  | { state: "unknown"; unknown_reason: UnknownReason | null };
+
+/** Where an extracted value was read. Corrections have no source. */
 export interface EvidenceSource {
   source_file_id: Uuid;
-  source_key: string;
+  source_key: string | null;
   revision_no: number;
   is_latest: boolean;
+  /** "Older version" when a later version of the file exists, else null. */
   label: string | null;
+  /** null when the finding is that the clause is absent. */
   block_ordinal: number | null;
   page: number | null;
-  quote: string;
-  quote_start: number;
-  quote_end: number;
+  quote: string | null;
+  quote_start: number | null;
+  quote_end: number | null;
 }
 
 export type EvidenceKind = "extracted" | "correction";
@@ -218,47 +232,95 @@ export interface EvidenceEntry {
   value: EvidenceValue;
   display_text: string;
   /** null for a correction. */
-  qualifier: string | null;
+  qualifier: EvidenceQualifier | null;
   /** null for a correction. */
   source: EvidenceSource | null;
   /** Set for a correction. */
   note: string | null;
   created_by: UserRef;
   supersedes_entry_id: Uuid | null;
-  /** null unless a partner approved this exact value. */
+  /** null unless a partner approved this exact value and has not withdrawn it. */
   approval: { approved_by: UserRef; approved_at: IsoTimestamp } | null;
   created_at: IsoTimestamp;
 }
 
-export interface ConflictResolution {
-  choice: string;
-  chosen_block: Block | null;
-  reason: string;
-  retained_comment_ids: Uuid[];
-  resolved_by: UserRef;
-  resolved_at: IsoTimestamp;
+export type EvidenceFieldStatus = "single" | "conflict" | "unknown";
+
+/** E1 response: per field, every entry (superseded ones included). */
+export interface EvidenceTable {
+  fields: { field_key: string; status: EvidenceFieldStatus; entries: EvidenceEntry[] }[];
 }
 
-export interface Conflict {
+/** E2 response. */
+export interface ExtractEvidenceResponse {
+  created: EvidenceEntry[];
+  already_present: number;
+}
+
+/** E3 `value`: exactly the members that belong to `field_key`, or unknown with a reason. */
+export type EvidenceValueInput =
+  | { state: "value"; date: string }
+  | { state: "value"; amount_minor: number; currency: string }
+  | { state: "value"; days: number }
+  | { state: "unknown"; unknown_reason: UnknownReason };
+
+/** E3 request. */
+export interface CreateCorrectionRequest {
+  field_key: EvidenceFieldKey;
+  value: EvidenceValueInput;
+  /** 1–200 characters. */
+  display_text: string;
+  /** 1–2000 characters; required. */
+  note: string;
+  supersedes_entry_id: Uuid | null;
+}
+
+// ---------- Merge previews (X2–X4) ----------
+// Shapes follow the backend source (merge/schemas.py, merge/engine.py). "left" is the
+// target branch head, "right" the source branch head.
+
+export type MergeConflictType = "modify_modify" | "delete_modify" | "modify_delete" | "move_move";
+
+export interface MergeConflict {
   conflict_id: Uuid;
   block_id: Uuid;
+  /** One of MergeConflictType; kept open for engine versions the app does not know. */
   type: string;
-  clause_heading: string;
-  base: Block;
-  left: Block;
+  clause_heading: string | null;
+  /** null when both drafts added the paragraph. */
+  base: Block | null;
+  /** null when the target draft deleted the paragraph. */
+  left: Block | null;
+  /** null when the source draft deleted the paragraph. */
   right: Block | null;
-  resolution: ConflictResolution | null;
+  /** move_move only: the paragraph each draft placed it after (null = at the start). */
+  left_after?: Uuid | null;
+  right_after?: Uuid | null;
 }
 
 export interface AutoMergedBlock {
   block_id: Uuid;
-  taken_from: string;
-  change: string;
+  /** e.g. left_modified, right_added, both_deleted, identical_edit, right_moved. */
+  kind: string;
+  clause_heading: string | null;
 }
 
-export interface Preview {
+export type ResolutionChoice = "take_left" | "take_right" | "custom" | "delete";
+
+/** A stored resolution, keyed by conflict ID in `MergePreview.resolutions`. */
+export interface StoredResolution {
+  choice: ResolutionChoice;
+  chosen_block: Block | null;
+  reason: string;
+  /** A user ID. */
+  resolved_by: Uuid;
+  retained_comment_ids: Uuid[];
+}
+
+export interface MergePreview {
   id: Uuid;
   review_request_id: Uuid;
+  document_id: Uuid;
   /** Target branch head. */
   left_revision_id: Uuid;
   /** Source branch head. */
@@ -266,14 +328,98 @@ export interface Preview {
   base_revision_id: Uuid;
   engine_version: string;
   inputs_hash: Sha256;
-  is_current: boolean;
-  conflicts: Conflict[];
+  conflicts: MergeConflict[];
   auto_merged: AutoMergedBlock[];
+  resolutions: Record<Uuid, StoredResolution>;
   resolution_version: number;
-  unresolved_conflict_ids: Uuid[];
   is_complete: boolean;
   result_hash: Sha256 | null;
+  created_by: UserRef;
   created_at: IsoTimestamp;
+}
+
+/** X2 request: both guards are optional. */
+export interface CreatePreviewRequest {
+  expected_target_head_version?: number;
+  expected_source_head_version?: number;
+}
+
+export interface PreviewWarning {
+  /** target_working_copy_dirty | source_working_copy_dirty */
+  code: string;
+  message: string;
+}
+
+/** X2 response. */
+export interface CreatePreviewResponse {
+  preview: MergePreview;
+  warnings: PreviewWarning[];
+}
+
+/** X3 response. `content` and `result_hash` are set only when every conflict is resolved. */
+export interface GetPreviewResponse {
+  preview: MergePreview;
+  result: { is_complete: boolean; result_hash: Sha256 | null; content: Block[] | null };
+}
+
+export interface ResolutionInput {
+  conflict_id: Uuid;
+  choice: ResolutionChoice;
+  /** Required for `custom`. */
+  chosen_block?: Block | null;
+  /** Required and non-blank. */
+  reason: string;
+}
+
+/** X4 request. Conflicts left out keep their earlier resolution. */
+export interface UpdateResolutionsRequest {
+  expected_resolution_version: number;
+  resolutions: ResolutionInput[];
+}
+
+export type ReviewState = "draft" | "in_review" | "changes_requested" | "approved" | "merged";
+
+export interface ReviewStateRef {
+  state: ReviewState;
+  state_version: number;
+}
+
+/** X4 response. */
+export interface UpdateResolutionsResponse {
+  preview: MergePreview;
+  retained_comment_ids: Uuid[];
+  invalidated_approval_id: Uuid | null;
+  review: ReviewStateRef;
+}
+
+// ---------- Reviews and partner approvals (V1–V9) ----------
+
+/** V1 request. */
+export interface CreateReviewRequest {
+  /** 1–300 characters. */
+  title: string;
+  /** Up to 4000 characters. */
+  description?: string;
+  target_branch_id: Uuid;
+  source_branch_id: Uuid;
+}
+
+export interface ReviewRequest {
+  id: Uuid;
+  case_id: Uuid;
+  document_id: Uuid;
+  target_branch_id: Uuid;
+  source_branch_id: Uuid;
+  title: string;
+  description: string;
+  state: ReviewState;
+  state_version: number;
+  requested_by: UserRef;
+  merged_at: IsoTimestamp | null;
+  merged_by: UserRef | null;
+  merge_revision_id: Uuid | null;
+  created_at: IsoTimestamp;
+  updated_at: IsoTimestamp;
 }
 
 export type ApprovalStatus = "active" | "superseded" | "consumed" | "revoked";
@@ -292,30 +438,89 @@ export interface Approval {
   status_reason: string | null;
   status_changed_at: IsoTimestamp | null;
   merge_revision_id: Uuid | null;
+  /** Evaluated against the current branch heads and preview; only an active approval can be stale. */
+  stale: boolean;
+  /** left_head_changed | right_head_changed | preview_changed | resolution_version_changed | result_changed */
+  stale_mismatches: string[];
   created_at: IsoTimestamp;
 }
 
-export type ReviewState = "draft" | "in_review" | "changes_requested" | "approved" | "merged";
-export type StaleReason =
-  "left_head_changed" | "right_head_changed" | "result_changed" | "approver_access_lost";
+/** V3 response. */
+export interface ReviewDetail {
+  review: ReviewRequest;
+  /** Newest first; superseded and revoked ones stay as history. */
+  approvals: Approval[];
+  current_preview_id: Uuid | null;
+}
 
-export interface ReviewRequest {
-  id: Uuid;
-  document_id: Uuid;
-  title: string;
-  description: string;
-  target_branch_id: Uuid;
-  source_branch_id: Uuid;
-  state: ReviewState;
-  state_version: number;
-  active_approval: Approval | null;
-  stale: { is_stale: boolean; reasons: StaleReason[] };
-  requested_by: UserRef;
-  merged_at: IsoTimestamp | null;
-  merged_by: UserRef | null;
-  merge_revision_id: Uuid | null;
-  created_at: IsoTimestamp;
-  updated_at: IsoTimestamp;
+/** V4 request. */
+export interface SubmitReviewRequest {
+  expected_state_version: number;
+  note?: string;
+}
+
+/** V5 request. `reason` must not be blank. */
+export interface RequestChangesRequest {
+  expected_state_version: number;
+  reason: string;
+}
+
+/** V6 request: the client echoes exactly what was reviewed. */
+export interface CreateApprovalRequest {
+  expected_state_version: number;
+  preview_id: Uuid;
+  resolution_version: number;
+  left_revision_id: Uuid;
+  right_revision_id: Uuid;
+  base_revision_id: Uuid;
+  result_hash: Sha256;
+  comment?: string;
+}
+
+/** V6 response. */
+export interface CreateApprovalResponse {
+  approval: Approval;
+  review: ReviewStateRef;
+}
+
+/** V7 request. */
+export interface RevokeApprovalRequest {
+  expected_state_version: number;
+  reason?: string;
+}
+
+/** V7 response. */
+export interface RevokeApprovalResponse {
+  approval: Approval;
+  review: ReviewRequest;
+}
+
+/** V8 request. */
+export interface ExecuteMergeRequest {
+  approval_id: Uuid;
+  expected_state_version: number;
+  expected_target_head_version: number;
+  expected_source_head_version: number;
+}
+
+/** V8 response. */
+export interface ExecuteMergeResponse {
+  review: { state: "merged"; state_version: number; merged_at: IsoTimestamp; merged_by: UserRef };
+  approval: Approval;
+  merge_revision: RevisionSummary;
+  target_branch: Branch;
+  carried_comment_ids: Uuid[];
+}
+
+/** V9 item, read from the audit log. */
+export interface ReviewHistoryItem {
+  at: IsoTimestamp;
+  from: string | null;
+  to: string | null;
+  actor: { kind: "user" | "system"; user: UserRef | null };
+  reason: string | null;
+  /** For system moves: left_head_changed, right_head_changed, result_changed, access_revoked, manual_revoke. */
+  cause: string | null;
 }
 
 export type ProposalStatus = "pending_review" | "accepted" | "rejected" | "stale";

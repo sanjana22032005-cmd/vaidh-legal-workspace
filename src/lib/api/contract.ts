@@ -3,10 +3,32 @@
  * Both implementations (real/ and lib/mock/backend) satisfy this interface, and the
  * rest of the app depends on nothing else.
  *
- * Built so far: A1–A3, C1–C3, H1 (Stage 1); W1, W2, S1–S6 (Stage 2); D1, D2, B1, B3–B8 (Stage 3); D3–D5, X1, B2, RS1, CM1–CM3 (Stage 4). Each later stage adds its group here
+ * Built so far: A1–A3, C1–C3, H1 (Stage 1); W1, W2, S1–S6 (Stage 2); D1, D2, B1, B3–B8 (Stage 3); D3–D5, X1, B2, RS1, CM1–CM3 (Stage 4); E1–E5 (Stage 5); X2–X4, V1–V9 (Stage 6). Each later stage adds its group here
  * before any screen uses it. No method may exist without an endpoint in the contracts.
  */
 import type {
+  CreateApprovalRequest,
+  CreateApprovalResponse,
+  CreateCorrectionRequest,
+  CreatePreviewRequest,
+  CreatePreviewResponse,
+  CreateReviewRequest,
+  EvidenceEntry,
+  EvidenceTable,
+  ExecuteMergeRequest,
+  ExecuteMergeResponse,
+  ExtractEvidenceResponse,
+  GetPreviewResponse,
+  RequestChangesRequest,
+  ReviewDetail,
+  ReviewHistoryItem,
+  ReviewRequest,
+  ReviewState,
+  RevokeApprovalRequest,
+  RevokeApprovalResponse,
+  SubmitReviewRequest,
+  UpdateResolutionsRequest,
+  UpdateResolutionsResponse,
   Comment,
   CommentStatus,
   CommentsQuery,
@@ -214,6 +236,68 @@ export interface CommentsApi {
   setStatus(ref: BranchRef, commentId: Uuid, status: CommentStatus, options?: CallOptions): Promise<Comment>;
 }
 
+export interface EvidenceApi {
+  /** E1 · GET /cases/{case_id}/evidence (case.read) */
+  table(caseId: Uuid, options?: CallOptions): Promise<EvidenceTable>;
+  /** E2 · POST /cases/{case_id}/evidence/extract (evidence.correct). Re-running creates nothing new. */
+  extract(caseId: Uuid, sourceFileId: Uuid, options?: CallOptions): Promise<ExtractEvidenceResponse>;
+  /** E3 · POST /cases/{case_id}/evidence/corrections (evidence.correct, Idempotency-Key) */
+  correct(caseId: Uuid, body: CreateCorrectionRequest, options: IdempotentOptions): Promise<EvidenceEntry>;
+  /** E4 · POST /cases/{case_id}/evidence/entries/{entry_id}/approve (evidence.approve) */
+  approve(caseId: Uuid, entryId: Uuid, options?: CallOptions): Promise<EvidenceEntry>;
+  /** E5 · POST /cases/{case_id}/evidence/entries/{entry_id}/revoke-approval (evidence.approve) */
+  revokeApproval(caseId: Uuid, entryId: Uuid, options?: CallOptions): Promise<EvidenceEntry>;
+}
+
+/** Identifies one review: `{RV}` = /cases/{case_id}/documents/{document_id}/reviews/{review_id}. */
+export interface ReviewRef {
+  caseId: Uuid;
+  documentId: Uuid;
+  reviewId: Uuid;
+}
+
+export interface ReviewsApi {
+  /** V1 · POST {DOC}/reviews (review.request, Idempotency-Key) */
+  create(caseId: Uuid, documentId: Uuid, body: CreateReviewRequest, options: IdempotentOptions): Promise<ReviewRequest>;
+  /** V2 · GET {DOC}/reviews (case.read) */
+  list(
+    caseId: Uuid,
+    documentId: Uuid,
+    query?: { state?: ReviewState; branch_id?: Uuid },
+    options?: CallOptions,
+  ): Promise<{ items: ReviewRequest[] }>;
+  /** V3 · GET {RV} (case.read). The ETag is the state version. */
+  get(ref: ReviewRef, options?: CallOptions): Promise<WithEtag<ReviewDetail>>;
+  /** X2 · POST {RV}/previews (doc.edit). Returns the stored preview when the inputs are unchanged. */
+  createPreview(ref: ReviewRef, body: CreatePreviewRequest, options?: CallOptions): Promise<CreatePreviewResponse>;
+  /** X3 · GET {RV}/previews/{preview_id} (case.read) */
+  preview(ref: ReviewRef, previewId: Uuid, options?: CallOptions): Promise<GetPreviewResponse>;
+  /** X4 · PUT {RV}/previews/{preview_id}/resolutions (doc.edit, Idempotency-Key) */
+  resolve(
+    ref: ReviewRef,
+    previewId: Uuid,
+    body: UpdateResolutionsRequest,
+    options: IdempotentOptions,
+  ): Promise<UpdateResolutionsResponse>;
+  /** V4 · POST {RV}/submit (review.request) */
+  submit(ref: ReviewRef, body: SubmitReviewRequest, options?: CallOptions): Promise<ReviewRequest>;
+  /** V5 · POST {RV}/request-changes (review.request_changes; editors not on their own request) */
+  requestChanges(ref: ReviewRef, body: RequestChangesRequest, options?: CallOptions): Promise<ReviewRequest>;
+  /** V6 · POST {RV}/approvals (review.approve, Idempotency-Key) */
+  approve(ref: ReviewRef, body: CreateApprovalRequest, options: IdempotentOptions): Promise<CreateApprovalResponse>;
+  /** V7 · POST {RV}/approvals/{approval_id}/revoke (review.approve) */
+  revokeApproval(
+    ref: ReviewRef,
+    approvalId: Uuid,
+    body: RevokeApprovalRequest,
+    options?: CallOptions,
+  ): Promise<RevokeApprovalResponse>;
+  /** V8 · POST {RV}/merge (review.approve, Idempotency-Key). All or nothing. */
+  merge(ref: ReviewRef, body: ExecuteMergeRequest, options: IdempotentOptions): Promise<ExecuteMergeResponse>;
+  /** V9 · GET {RV}/history (case.read) */
+  history(ref: ReviewRef, options?: CallOptions): Promise<{ items: ReviewHistoryItem[] }>;
+}
+
 export interface SystemApi {
   /** H1 · GET /health */
   health(options?: CallOptions): Promise<HealthResponse>;
@@ -227,5 +311,7 @@ export interface VaidhApi {
   documents: DocumentsApi;
   branches: BranchesApi;
   comments: CommentsApi;
+  evidence: EvidenceApi;
+  reviews: ReviewsApi;
   system: SystemApi;
 }

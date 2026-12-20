@@ -1,27 +1,29 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { StagePlaceholder } from "@/components/feedback/StagePlaceholder";
+import { useCallback } from "react";
+import { ReviewScreen } from "@/features/reviews/ReviewScreen";
 import { pageHead } from "@/lib/head";
+import type { ReviewTab } from "@/lib/nav";
 
-export const Route = createFileRoute(
-  "/_authenticated/cases/$caseId/documents/$docId/reviews/$reviewId",
-)({
-  head: () => pageHead("Review", "A review request for this draft."),
+const TABS: readonly string[] = ["changes", "merge", "activity"];
+
+export const Route = createFileRoute("/_authenticated/cases/$caseId/documents/$docId/reviews/$reviewId")({
+  validateSearch: (search): { tab?: ReviewTab; conflict?: string } => {
+    const tab = search["tab"];
+    const conflict = search["conflict"];
+    return {
+      ...(typeof tab === "string" && TABS.includes(tab) ? { tab: tab as ReviewTab } : {}),
+      ...(typeof conflict === "string" && conflict !== "" ? { conflict } : {}),
+    };
+  },
+  head: () => pageHead("Review", "A review request: changes, conflicts, approval and merge."),
   component: Page,
 });
 
 function Page() {
-  return (
-    <StagePlaceholder
-      stage={6}
-      title="Review and merge"
-      summary="Preview the combined text, resolve conflicts and record the partner's approval."
-      items={[
-        "Merge preview",
-        "Conflicts grouped by clause, each resolved with a reason",
-        "Partner approval tied to the exact text",
-        "Warning when the drafts change after approval",
-        "Merge, with confirmation",
-      ]}
-    />
-  );
+  const { docId, reviewId } = Route.useParams();
+  const { tab, conflict } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const onTabChange = useCallback((next: ReviewTab) => void navigate({ to: ".", search: { tab: next }, replace: true }), [navigate]);
+  const onConflictChange = useCallback((next: string) => void navigate({ to: ".", search: { tab: "merge", conflict: next }, replace: true }), [navigate]);
+  return <ReviewScreen docId={docId} reviewId={reviewId} tab={tab ?? "changes"} conflictId={conflict} onTabChange={onTabChange} onConflictChange={onConflictChange} />;
 }

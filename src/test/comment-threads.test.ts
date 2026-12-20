@@ -25,12 +25,12 @@ const comment = (id: string, created_at: string, extra: Partial<Comment> = {}): 
 
 describe("comment threads", () => {
   const list = [
-    comment("reply-2", "2027-06-21T10:00:00Z", { parent_comment_id: "root-1" }),
-    comment("root-2", "2027-06-21T09:30:00Z", { block_id: "block-2", status: "resolved" }),
-    comment("root-1", "2027-06-21T08:00:00Z"),
-    comment("reply-1", "2027-06-21T09:00:00Z", { parent_comment_id: "root-1" }),
-    comment("root-3", "2027-06-21T11:00:00Z", { anchor_status: "block_unresolved", block_id: "block-3" }),
-    comment("root-4", "2027-06-21T12:00:00Z"),
+    comment("reply-2", "2026-06-21T10:00:00Z", { parent_comment_id: "root-1" }),
+    comment("root-2", "2026-06-21T09:30:00Z", { block_id: "block-2", status: "resolved" }),
+    comment("root-1", "2026-06-21T08:00:00Z"),
+    comment("reply-1", "2026-06-21T09:00:00Z", { parent_comment_id: "root-1" }),
+    comment("root-3", "2026-06-21T11:00:00Z", { anchor_status: "block_unresolved", block_id: "block-3" }),
+    comment("root-4", "2026-06-21T12:00:00Z"),
   ];
 
   it("puts replies under the comment they answer, oldest first", () => {
@@ -40,7 +40,7 @@ describe("comment threads", () => {
   });
 
   it("keeps a reply whose parent is missing instead of dropping it", () => {
-    const threads = buildThreads([comment("orphan", "2027-06-21T08:00:00Z", { parent_comment_id: "gone" })]);
+    const threads = buildThreads([comment("orphan", "2026-06-21T08:00:00Z", { parent_comment_id: "gone" })]);
     expect(threads.map((t) => t.root.id)).toEqual(["orphan"]);
   });
 

@@ -8,6 +8,8 @@ import { mockAuthApi } from "./auth";
 import { mockCasesApi } from "./cases";
 import { mockCommentsApi } from "./comments";
 import { mockBranchesApi, mockDocumentsApi } from "./documents";
+import { mockEvidenceApi } from "./evidence";
+import { mockReviewsApi } from "./reviews";
 import { mockSourcesApi } from "./sources";
 import { delay } from "./state";
 import { mockBranchVersionsApi, mockVersionsApi } from "./versions";
@@ -21,6 +23,8 @@ export const mockApi: VaidhApi = {
   documents: { ...mockDocumentsApi, ...mockVersionsApi },
   branches: { ...mockBranchesApi, ...mockBranchVersionsApi },
   comments: mockCommentsApi,
+  evidence: mockEvidenceApi,
+  reviews: mockReviewsApi,
   system: {
     async health(options) {
       await delay(options?.signal);

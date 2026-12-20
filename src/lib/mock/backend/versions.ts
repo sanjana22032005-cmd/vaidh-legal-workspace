@@ -13,6 +13,7 @@ import { recomputeAnchors } from "./anchors";
 import { diffRevisions } from "./diff";
 import { contentHash, findBranch, findDocument, headRevision, toBranch, toRevisionSummary } from "./documents";
 import { buildDocx } from "./sample-files";
+import { supersedeForMovedHead } from "./approvals";
 import { delay, fail, getState, mockNow, requireCsrf } from "./state";
 
 const KINDS: readonly RevisionKind[] = ["import", "checkpoint", "restore", "merge", "ai_accept"];
@@ -206,8 +207,7 @@ export const mockBranchVersionsApi: Pick<BranchesApi, "create" | "restore"> = {
         revision: await toRevisionSummary(revision),
         branch: toBranch(branch),
         restored_from_revision_id: source.id,
-        // Approvals arrive with the review stage; none exist in the sample data yet.
-        superseded_approval_ids: [],
+        superseded_approval_ids: supersedeForMovedHead(branch.id),
       };
     });
   },

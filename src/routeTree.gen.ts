@@ -19,6 +19,8 @@ import { Route as AuthenticatedCasesCaseIdIndexRouteImport } from './routes/_aut
 import { Route as AuthenticatedCasesCaseIdAuditRouteImport } from './routes/_authenticated.cases.$caseId.audit'
 import { Route as AuthenticatedCasesCaseIdEvidenceRouteImport } from './routes/_authenticated.cases.$caseId.evidence'
 import { Route as AuthenticatedCasesCaseIdMembersRouteImport } from './routes/_authenticated.cases.$caseId.members'
+import { Route as AuthenticatedCasesCaseIdMergesRouteImport } from './routes/_authenticated.cases.$caseId.merges'
+import { Route as AuthenticatedCasesCaseIdReviewsRouteImport } from './routes/_authenticated.cases.$caseId.reviews'
 import { Route as AuthenticatedCasesCaseIdSettingsRouteImport } from './routes/_authenticated.cases.$caseId.settings'
 import { Route as AuthenticatedCasesCaseIdWorkspaceRouteImport } from './routes/_authenticated.cases.$caseId.workspace'
 import { Route as AuthenticatedCasesCaseIdSourcesFileIdRouteImport } from './routes/_authenticated.cases.$caseId.sources.$fileId'
@@ -81,6 +83,18 @@ const AuthenticatedCasesCaseIdMembersRoute =
     path: '/members',
     getParentRoute: () => AuthenticatedCasesCaseIdRoute,
   } as any)
+const AuthenticatedCasesCaseIdMergesRoute =
+  AuthenticatedCasesCaseIdMergesRouteImport.update({
+    id: '/merges',
+    path: '/merges',
+    getParentRoute: () => AuthenticatedCasesCaseIdRoute,
+  } as any)
+const AuthenticatedCasesCaseIdReviewsRoute =
+  AuthenticatedCasesCaseIdReviewsRouteImport.update({
+    id: '/reviews',
+    path: '/reviews',
+    getParentRoute: () => AuthenticatedCasesCaseIdRoute,
+  } as any)
 const AuthenticatedCasesCaseIdSettingsRoute =
   AuthenticatedCasesCaseIdSettingsRouteImport.update({
     id: '/settings',
@@ -133,6 +147,8 @@ export interface FileRoutesByFullPath {
   '/cases/$caseId/audit': typeof AuthenticatedCasesCaseIdAuditRoute
   '/cases/$caseId/evidence': typeof AuthenticatedCasesCaseIdEvidenceRoute
   '/cases/$caseId/members': typeof AuthenticatedCasesCaseIdMembersRoute
+  '/cases/$caseId/merges': typeof AuthenticatedCasesCaseIdMergesRoute
+  '/cases/$caseId/reviews': typeof AuthenticatedCasesCaseIdReviewsRoute
   '/cases/$caseId/settings': typeof AuthenticatedCasesCaseIdSettingsRoute
   '/cases/$caseId/workspace': typeof AuthenticatedCasesCaseIdWorkspaceRoute
   '/cases/$caseId/': typeof AuthenticatedCasesCaseIdIndexRoute
@@ -150,6 +166,8 @@ export interface FileRoutesByTo {
   '/cases/$caseId/audit': typeof AuthenticatedCasesCaseIdAuditRoute
   '/cases/$caseId/evidence': typeof AuthenticatedCasesCaseIdEvidenceRoute
   '/cases/$caseId/members': typeof AuthenticatedCasesCaseIdMembersRoute
+  '/cases/$caseId/merges': typeof AuthenticatedCasesCaseIdMergesRoute
+  '/cases/$caseId/reviews': typeof AuthenticatedCasesCaseIdReviewsRoute
   '/cases/$caseId/settings': typeof AuthenticatedCasesCaseIdSettingsRoute
   '/cases/$caseId/workspace': typeof AuthenticatedCasesCaseIdWorkspaceRoute
   '/cases/$caseId': typeof AuthenticatedCasesCaseIdIndexRoute
@@ -170,6 +188,8 @@ export interface FileRoutesById {
   '/_authenticated/cases/$caseId/audit': typeof AuthenticatedCasesCaseIdAuditRoute
   '/_authenticated/cases/$caseId/evidence': typeof AuthenticatedCasesCaseIdEvidenceRoute
   '/_authenticated/cases/$caseId/members': typeof AuthenticatedCasesCaseIdMembersRoute
+  '/_authenticated/cases/$caseId/merges': typeof AuthenticatedCasesCaseIdMergesRoute
+  '/_authenticated/cases/$caseId/reviews': typeof AuthenticatedCasesCaseIdReviewsRoute
   '/_authenticated/cases/$caseId/settings': typeof AuthenticatedCasesCaseIdSettingsRoute
   '/_authenticated/cases/$caseId/workspace': typeof AuthenticatedCasesCaseIdWorkspaceRoute
   '/_authenticated/cases/$caseId/': typeof AuthenticatedCasesCaseIdIndexRoute
@@ -190,6 +210,8 @@ export interface FileRouteTypes {
     | '/cases/$caseId/audit'
     | '/cases/$caseId/evidence'
     | '/cases/$caseId/members'
+    | '/cases/$caseId/merges'
+    | '/cases/$caseId/reviews'
     | '/cases/$caseId/settings'
     | '/cases/$caseId/workspace'
     | '/cases/$caseId/'
@@ -207,6 +229,8 @@ export interface FileRouteTypes {
     | '/cases/$caseId/audit'
     | '/cases/$caseId/evidence'
     | '/cases/$caseId/members'
+    | '/cases/$caseId/merges'
+    | '/cases/$caseId/reviews'
     | '/cases/$caseId/settings'
     | '/cases/$caseId/workspace'
     | '/cases/$caseId'
@@ -226,6 +250,8 @@ export interface FileRouteTypes {
     | '/_authenticated/cases/$caseId/audit'
     | '/_authenticated/cases/$caseId/evidence'
     | '/_authenticated/cases/$caseId/members'
+    | '/_authenticated/cases/$caseId/merges'
+    | '/_authenticated/cases/$caseId/reviews'
     | '/_authenticated/cases/$caseId/settings'
     | '/_authenticated/cases/$caseId/workspace'
     | '/_authenticated/cases/$caseId/'
@@ -315,6 +341,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCasesCaseIdMembersRouteImport
       parentRoute: typeof AuthenticatedCasesCaseIdRoute
     }
+    '/_authenticated/cases/$caseId/merges': {
+      id: '/_authenticated/cases/$caseId/merges'
+      path: '/merges'
+      fullPath: '/cases/$caseId/merges'
+      preLoaderRoute: typeof AuthenticatedCasesCaseIdMergesRouteImport
+      parentRoute: typeof AuthenticatedCasesCaseIdRoute
+    }
+    '/_authenticated/cases/$caseId/reviews': {
+      id: '/_authenticated/cases/$caseId/reviews'
+      path: '/reviews'
+      fullPath: '/cases/$caseId/reviews'
+      preLoaderRoute: typeof AuthenticatedCasesCaseIdReviewsRouteImport
+      parentRoute: typeof AuthenticatedCasesCaseIdRoute
+    }
     '/_authenticated/cases/$caseId/settings': {
       id: '/_authenticated/cases/$caseId/settings'
       path: '/settings'
@@ -371,6 +411,8 @@ interface AuthenticatedCasesCaseIdRouteChildren {
   AuthenticatedCasesCaseIdAuditRoute: typeof AuthenticatedCasesCaseIdAuditRoute
   AuthenticatedCasesCaseIdEvidenceRoute: typeof AuthenticatedCasesCaseIdEvidenceRoute
   AuthenticatedCasesCaseIdMembersRoute: typeof AuthenticatedCasesCaseIdMembersRoute
+  AuthenticatedCasesCaseIdMergesRoute: typeof AuthenticatedCasesCaseIdMergesRoute
+  AuthenticatedCasesCaseIdReviewsRoute: typeof AuthenticatedCasesCaseIdReviewsRoute
   AuthenticatedCasesCaseIdSettingsRoute: typeof AuthenticatedCasesCaseIdSettingsRoute
   AuthenticatedCasesCaseIdWorkspaceRoute: typeof AuthenticatedCasesCaseIdWorkspaceRoute
   AuthenticatedCasesCaseIdIndexRoute: typeof AuthenticatedCasesCaseIdIndexRoute
@@ -387,6 +429,8 @@ const AuthenticatedCasesCaseIdRouteChildren: AuthenticatedCasesCaseIdRouteChildr
     AuthenticatedCasesCaseIdEvidenceRoute:
       AuthenticatedCasesCaseIdEvidenceRoute,
     AuthenticatedCasesCaseIdMembersRoute: AuthenticatedCasesCaseIdMembersRoute,
+    AuthenticatedCasesCaseIdMergesRoute: AuthenticatedCasesCaseIdMergesRoute,
+    AuthenticatedCasesCaseIdReviewsRoute: AuthenticatedCasesCaseIdReviewsRoute,
     AuthenticatedCasesCaseIdSettingsRoute:
       AuthenticatedCasesCaseIdSettingsRoute,
     AuthenticatedCasesCaseIdWorkspaceRoute:

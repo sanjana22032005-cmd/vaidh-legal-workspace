@@ -39,7 +39,9 @@ use the editor.
 - The mock returns the contract's status and error codes (uniform 404 for non-members, 403 naming the permission, 409 clashes). Fixtures come from schema §6.
 - Permissions are read from the server (`my_permissions` on C3, `firm_role` on A3); the UI never derives them from a role.
 - The CSRF token lives in memory only (`lib/api/csrf.ts`). No session token is ever stored by the app.
-- WebSocket: only the endpoint, event names and close codes in `docs/specs/WEBSOCKET_NOTES.md` are known; message payloads are not specified. Build the REST transport first and never invent payload fields.
+- WebSocket: endpoint, events, close codes and payloads are in `docs/specs/WEBSOCKET_NOTES.md` (from the backend source). Take message fields only from there; the REST transport stays complete.
+- Where the contracts document and the backend source in `docs/specs/BACKEND_REFERENCE_*.md` differ, follow the source and list the difference in `roadmap.md`. Why: the source is what the FastAPI server does.
+- The app never extracts evidence, merges text or decides staleness itself; it shows what the API returns. `lib/mock/merge-engine.ts` and `lib/mock/backend/extractor.ts` are ports of the backend logic for the sample services only.
 - AI1–AI12 are not implemented in the backend: AI UI is a labelled placeholder, never a mock presented as working.
 - Build one stage of `docs/specs/VAIDH_FRONTEND_PLAN.md` at a time; `roadmap.md` tracks which are done.
 - PDF.js is loaded only through `lib/pdf/pdfjs.ts` (dynamic import, worker from the installed package), never imported statically. Why: it needs browser globals and the page is server-rendered first.

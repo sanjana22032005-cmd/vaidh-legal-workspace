@@ -42,6 +42,8 @@ export function RequirePermission({
 const TABS: { tab: CaseTab; label: string; needs: CasePermission }[] = [
   { tab: "workspace", label: "Workspace", needs: "case.read" },
   { tab: "evidence", label: "Evidence", needs: "case.read" },
+  { tab: "reviews", label: "Reviews", needs: "case.read" },
+  { tab: "merges", label: "Merge history", needs: "case.read" },
   { tab: "members", label: "Members", needs: "case.read" },
   { tab: "settings", label: "Settings", needs: "members.manage" },
   { tab: "audit", label: "Audit", needs: "audit.read" },
@@ -96,10 +98,14 @@ export function CaseLayout({ caseId, children }: { caseId: string; children: Rea
           <nav aria-label="Case sections" className="mt-6 -mb-px flex gap-1 overflow-x-auto">
             {tabs.map(({ tab, label }) => {
               const dest = { to: "case", caseId: detail.id, tab } as const;
-              // Source files and drafts are opened from the workspace, so they sit under its tab.
+              // Source files and drafts are opened from the workspace, so they sit under its tab;
+              // a review of a draft sits under Reviews.
+              const inReview = /\/documents\/[^/]+\/reviews(\/|$)/.test(path);
               const active =
                 path === pathFor(dest) ||
+                (tab === "reviews" && inReview) ||
                 (tab === "workspace" &&
+                  !inReview &&
                   (path.startsWith(`/cases/${detail.id}/sources/`) ||
                     path.startsWith(`/cases/${detail.id}/documents/`)));
               return (

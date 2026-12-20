@@ -111,7 +111,7 @@ export const users: readonly UserRecord[] = [
  */
 export const MOCK_PASSWORD = "vaidh-demo";
 
-const SEEDED_AT: IsoTimestamp = "2027-06-01T04:30:00Z";
+const SEEDED_AT: IsoTimestamp = "2026-06-01T04:30:00Z";
 
 export const cases: readonly CaseRecord[] = [
   {
