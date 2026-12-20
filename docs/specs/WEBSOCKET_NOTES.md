@@ -23,6 +23,12 @@ Block-level, server-authoritative; duplicate operations are deduplicated; suppor
 - `working_copy.reset`: the same plus `blocks` and `reason` (e.g. `"merge"`).
 - `role.changed`, `access.revoked` (`reason`), `session.revoked`, `pong`, and `error` (`code, message`).
 
-Presence is per connection and carries only the active block, not a caret position. The WebSocket transport is still not built in the frontend (it was not part of Stages 5 and 6).
+Presence is per connection and carries only the active block, not a caret position. The WebSocket transport was added in Stage 8 (`src/lib/sync/wsTransport.ts`, used in real mode only; the sample services have no socket).
+
+**Checked on 20 Dec 2026 (final verification), not against a live backend:**
+
+- `collaboration/router.py` closes with `4401` and `4404` *before* `websocket.accept()`. A browser cannot read a close code from a refused handshake: it reports `1006`. So at connect time the frontend will not see `4401`/`4404`; it retries, moves to the REST fallback, and the REST calls then return 401 or 404. Codes sent after the socket is accepted (`4401` on logout, `4403` on revocation) do reach the browser. To be confirmed against the running backend.
+- The frontend never sends `presence.cursor`, so `active_block_id` stays empty for its users.
+- The transport has no timeout for a handshake that neither opens nor fails.
 
 **AI:** AI1–AI12 are not implemented in the backend yet. Placeholder UI only.

@@ -26,7 +26,7 @@ import { CreateBranchDialog } from "@/features/branches/CreateBranchDialog";
 import { SwitchBranchDialog } from "@/features/branches/SwitchBranchDialog";
 import { useCan, useCase } from "@/features/cases/CaseLayout";
 import { CommentsPanel } from "@/features/comments/CommentsPanel";
-import { api, hasCode, type Branch, type BranchRef, type DocumentDetail } from "@/lib/api";
+import { API_MODE, api, hasCode, type Branch, type BranchRef, type DocumentDetail } from "@/lib/api";
 import { useAsync } from "@/lib/hooks/useAsync";
 import type { SyncClient, SyncSnapshot } from "@/lib/sync/client";
 import { cn } from "@/lib/utils";
@@ -67,6 +67,10 @@ function Notice({
 
 /** Where the typed text is: on the server, on its way, or only on this device. */
 function SyncStatus({ snapshot }: { snapshot: SyncSnapshot }) {
+  // Stopped with everything already on the server (a live role change): nothing was lost.
+  if (snapshot.stopped && !snapshot.notSaved && snapshot.stopped !== "rejected") {
+    return <StatusBadge icon={<Eye aria-hidden />}>Read only</StatusBadge>;
+  }
   if (snapshot.stopped) {
     return (
       <StatusBadge tone="danger" icon={<ShieldAlert aria-hidden />}>
@@ -98,6 +102,14 @@ function SyncStatus({ snapshot }: { snapshot: SyncSnapshot }) {
   );
 }
 
+/** The live list's state when it is not connected. The sample services have no socket. */
+const PRESENCE_LABEL: Record<Exclude<SyncSnapshot["connection"], "connected">, string> = {
+  connecting: "Connecting",
+  reconnecting: "Reconnecting",
+  fallback: "Polling",
+  closed: API_MODE === "mock" ? "Sample · not live" : "Not live",
+};
+
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
@@ -126,6 +138,8 @@ function BranchEditor({
   onSwitchDone: (go: boolean) => void;
 }) {
   const me = useMe();
+  // The list is only true while the socket is open: a list from before a drop is not shown.
+  const people = snapshot.connection === "connected" ? snapshot.presence : [];
   const canEdit = useCan("doc.edit");
   const canComment = useCan("doc.comment");
   const editorRef = useRef<DocumentEditorHandle>(null);
@@ -176,8 +190,10 @@ function BranchEditor({
           </Notice>
         ) : snapshot.stopped === "read_only" ? (
           <Notice tone="danger" icon={<ShieldAlert aria-hidden />}>
-            Your role on this case no longer allows editing. Your last changes were not saved; the text below is your
-            copy and is read-only.
+            Your role on this case no longer allows editing.{" "}
+            {snapshot.notSaved
+              ? "Your last changes were not saved; the text below is your copy and is read-only."
+              : "The text below is read-only."}
           </Notice>
         ) : snapshot.stopped === "rejected" ? (
           <Notice
@@ -241,10 +257,10 @@ function BranchEditor({
                   ) : snapshot.connection === "fallback" ? (
                     <StatusBadge tone="outline">Polling</StatusBadge>
                   ) : null}
-                  {snapshot.presence.length > 1 ? (
-                    <span title={snapshot.presence.map((u) => u.display_name).join(", ")}>
+                  {people.length > 1 ? (
+                    <span title={people.map((u) => u.display_name).join(", ")}>
                       <StatusBadge tone="outline">
-                        {snapshot.presence.length} viewing
+                        {people.length} viewing
                       </StatusBadge>
                     </span>
                   ) : null}
@@ -340,15 +356,13 @@ function BranchEditor({
               {snapshot.connection === "connected" ? (
                 <StatusBadge tone="success">Live</StatusBadge>
               ) : (
-                <StatusBadge tone="outline">
-                  {snapshot.connection === "fallback" ? "Polling" : "Connecting"}
-                </StatusBadge>
+                <StatusBadge tone="outline">{PRESENCE_LABEL[snapshot.connection]}</StatusBadge>
               )}
             </div>
             <div className="panel mt-2.5 p-4">
-              {snapshot.presence.length > 0 ? (
+              {people.length > 0 ? (
                 <ul className="space-y-2.5">
-                  {snapshot.presence.map((person, idx) => (
+                  {people.map((person, idx) => (
                     <li key={`${person.user_id}-${idx}`} className="flex items-center gap-2.5 text-sm">
                       <UserAvatar name={person.display_name} className="size-7" />
                       <span className="min-w-0 truncate font-medium">{person.display_name}</span>
@@ -368,7 +382,9 @@ function BranchEditor({
                     <span className="text-xs text-muted-foreground">(you)</span>
                   </p>
                   <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                    Changes by other people sync automatically every few seconds while live updates reconnect.
+                    {API_MODE === "mock"
+                      ? "Changes by other people appear here within a few seconds. The sample workspace has no live connection, so only you are shown."
+                      : "Changes by other people appear here within a few seconds. The list of people in the draft returns when the live connection does."}
                   </p>
                 </>
               )}

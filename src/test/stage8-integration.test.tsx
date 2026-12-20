@@ -6,6 +6,10 @@
  *  - SearchHit document link typing
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The REST fallback is checked against the real services with a stubbed fetch, so this
+// file runs in real mode; without this the sample services answer and fetch is never called.
+vi.mock("@/lib/api/config", () => ({ API_MODE: "real", API_BASE_URL: "/api/v1" }));
 import { isMoveConflictYours, type EditConflictYours, type OpResult, type SearchHit } from "@/lib/api";
 import { blocksToDoc, docToBlocks, LIST_NUMBERED, nodeToBlock, NODE_LIST_ITEM } from "@/lib/sync/blocks";
 import { closeAllCollaborationSockets, wsTransport } from "@/lib/sync/wsTransport";

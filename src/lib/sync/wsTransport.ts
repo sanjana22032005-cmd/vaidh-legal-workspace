@@ -197,20 +197,31 @@ export function wsTransport(
         ? (msg["presence"] as PresenceUser[])
         : [];
       const copy: WorkingCopy = {
-        branch: lastReadyCopy?.branch ?? {
-          id: branchId,
-          document_id: docId,
-          name: "",
-          is_default: false,
-          created_from_revision_id: headRevId,
-          head_revision_id: headRevId,
-          head_version: headVer,
-          working_version: workingVer,
-          saved_version: savedVer,
-          dirty: workingVer > savedVer,
-          created_by: { id: "", display_name: "" },
-          created_at: new Date().toISOString(),
-        },
+        branch: lastReadyCopy
+          ? {
+              // `ready` carries the current head: a version saved while this tab was
+              // disconnected must not leave the old head on the branch record.
+              ...lastReadyCopy.branch,
+              head_revision_id: headRevId,
+              head_version: headVer,
+              working_version: workingVer,
+              saved_version: savedVer,
+              dirty: workingVer > savedVer,
+            }
+          : {
+              id: branchId,
+              document_id: docId,
+              name: "",
+              is_default: false,
+              created_from_revision_id: headRevId,
+              head_revision_id: headRevId,
+              head_version: headVer,
+              working_version: workingVer,
+              saved_version: savedVer,
+              dirty: workingVer > savedVer,
+              created_by: { id: "", display_name: "" },
+              created_at: new Date().toISOString(),
+            },
         blocks,
         working_version: workingVer,
         saved_version: savedVer,
@@ -345,7 +356,14 @@ export function wsTransport(
       setState("fallback");
       return;
     }
-    setState(attempts === 0 ? "connecting" : "reconnecting");
+    // After repeated failures the state stays "fallback" while retries continue quietly.
+    setState(
+      attempts === 0
+        ? "connecting"
+        : attempts >= MAX_WS_FAILURES_BEFORE_FALLBACK
+          ? "fallback"
+          : "reconnecting",
+    );
     let ws: WebSocket;
     try {
       ws = new WebSocket(buildWsUrl(ref));

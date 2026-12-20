@@ -238,7 +238,7 @@ export function AuditScreen({ view, onViewChange }: { view: AuditView; onViewCha
           <Input id="audit-to" type="date" className="bg-paper" value={view.to ?? ""} min={view.from} onChange={(event) => set({ to: event.target.value })} />
         </div>
         {hasFilters(view) ? (
-          <div className="sm:col-span-2 lg:col-span-5">
+          <div className="sm:col-span-2 lg:col-span-3 xl:col-span-5">
             <Button type="button" variant="ghost" size="sm" onClick={() => onViewChange({})}>
               <X aria-hidden /> Clear filters
             </Button>
@@ -265,7 +265,7 @@ export function AuditScreen({ view, onViewChange }: { view: AuditView; onViewCha
                   <button
                     type="button"
                     onClick={() => setSelected(event)}
-                    className="grid w-full cursor-pointer gap-x-4 gap-y-1 px-4 py-3 text-left transition-colors hover:bg-accent/40 md:grid-cols-[11rem_minmax(0,1fr)_10rem_13rem] md:items-center"
+                    className="grid w-full cursor-pointer gap-x-4 gap-y-1 px-4 py-3 text-left transition-colors hover:bg-accent/40 lg:grid-cols-[11rem_minmax(0,1fr)_10rem_13rem] lg:items-center"
                   >
                     <time dateTime={event.occurred_at} className="text-sm text-muted-foreground tabular-nums">
                       {formatDateTime(event.occurred_at)}
@@ -278,7 +278,7 @@ export function AuditScreen({ view, onViewChange }: { view: AuditView; onViewCha
                       </span>
                     </span>
                     <span className="min-w-0 truncate text-sm">{actorName(event)}</span>
-                    <span className="flex items-center gap-2 md:justify-end">
+                    <span className="flex items-center gap-2 lg:justify-end">
                       <StatusBadge tone={outcomeTone(event.outcome)}>{outcomeLabel(event.outcome)}</StatusBadge>
                       <span className="sr-only">Show details</span>
                       <ChevronRight className="size-4 text-muted-foreground" aria-hidden />

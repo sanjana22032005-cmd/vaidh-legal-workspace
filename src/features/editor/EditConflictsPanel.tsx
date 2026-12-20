@@ -41,7 +41,7 @@ function Side({
   const isMove = isMoveConflictYours(block);
   const summary = isMove
     ? block.after_block_id
-      ? `Move this block after ${block.after_block_id.slice(0, 8)}…`
+      ? "Move this block to the place you chose"
       : "Move this block to the start of the document"
     : block
       ? blockText(block) || "(empty)"
