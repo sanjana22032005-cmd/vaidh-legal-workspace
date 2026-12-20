@@ -23,5 +23,5 @@ Stages follow `docs/specs/VAIDH_FRONTEND_PLAN.md` §4. Each waits for the user's
 
 ## Google sign-in (requested 20 Dec)
 
-- [ ] Login page: "Continue with Google" button under the form with an OR divider, official branding, marked as not yet configured. No OAuth endpoint is invented and no sign-in is simulated.
+- [x] Login page: "Continue with Google" button under the form with an OR divider, official branding, marked as not yet configured. No OAuth endpoint is invented and no sign-in is simulated.
 - [ ] Waits on the backend: the Google OAuth endpoints (Authorization Code + PKCE, verified server-side, sets the normal session cookie, returns the normal user and CSRF data). Wire the button once they are in the contracts.

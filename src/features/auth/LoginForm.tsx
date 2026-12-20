@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { describeError, isApiError, mockSignInHints } from "@/lib/api";
 import { useMutation } from "@/lib/hooks/useMutation";
 import { firmRoleLabel } from "@/lib/format";
+import { GoogleSignInButton } from "./GoogleSignInButton";
 import { useSession } from "./session";
 
 function loginErrorText(error: unknown): string {
@@ -98,6 +99,14 @@ export function LoginForm({ onSignedIn }: { onSignedIn: () => void }) {
           )}
         </Button>
       </form>
+
+      <div className="my-6 flex items-center gap-3" role="separator" aria-label="or">
+        <span className="h-px flex-1 bg-border" />
+        <span className="eyebrow">Or</span>
+        <span className="h-px flex-1 bg-border" />
+      </div>
+
+      <GoogleSignInButton onSignedIn={onSignedIn} disabled={submit.pending} />
 
       {hints ? (
         <section aria-labelledby="demo-accounts" className="mt-10 rounded-lg border bg-paper p-4">
