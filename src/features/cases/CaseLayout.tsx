@@ -96,7 +96,12 @@ export function CaseLayout({ caseId, children }: { caseId: string; children: Rea
           <nav aria-label="Case sections" className="mt-6 -mb-px flex gap-1 overflow-x-auto">
             {tabs.map(({ tab, label }) => {
               const dest = { to: "case", caseId: detail.id, tab } as const;
-              const active = path === pathFor(dest);
+              // Source files and drafts are opened from the workspace, so they sit under its tab.
+              const active =
+                path === pathFor(dest) ||
+                (tab === "workspace" &&
+                  (path.startsWith(`/cases/${detail.id}/sources/`) ||
+                    path.startsWith(`/cases/${detail.id}/documents/`)));
               return (
                 <AppLink
                   key={tab}

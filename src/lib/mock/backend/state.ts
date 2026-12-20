@@ -9,23 +9,39 @@ import type { Uuid } from "@/lib/api/types";
 import { uuid } from "@/lib/ids";
 import {
   cases as seedCases,
+  documentSeeds,
   firms,
   memberships as seedMemberships,
+  sourceSeeds,
   users,
   type CaseRecord,
+  type DocumentRecord,
   type FirmRecord,
   type MembershipRecord,
+  type SourceSeed,
   type UserRecord,
 } from "../fixtures";
 
 /** Stands in for the HttpOnly session cookie: holds a user id only, never a token. */
 const SESSION_KEY = "vaidh.mock.session";
 
+/** One stored file version. Bytes, size and hash are filled in when files are first read. */
+export interface SourceRecord extends SourceSeed {
+  size_bytes: number;
+  sha256: string;
+  bytes: Uint8Array | null;
+}
+
 export interface MockState {
   firms: readonly FirmRecord[];
   users: readonly UserRecord[];
   cases: CaseRecord[];
   memberships: MembershipRecord[];
+  sources: SourceRecord[];
+  documents: DocumentRecord[];
+  /** Idempotency-Key replays: user + key → request fingerprint and stored result. */
+  idempotency: Map<string, { fingerprint: string; result: Promise<unknown> }>;
+  filesReady: Promise<void> | null;
   csrfToken: string | null;
   /** Used when sessionStorage is unavailable (tests). */
   memorySession: Uuid | null;
@@ -40,6 +56,10 @@ export function getState(): MockState {
     users,
     cases: seedCases.map((c) => ({ ...c })),
     memberships: seedMemberships.map((m) => ({ ...m })),
+    sources: sourceSeeds.map((seed) => ({ ...seed, size_bytes: 0, sha256: "", bytes: null })),
+    documents: documentSeeds.map((d) => ({ ...d })),
+    idempotency: new Map(),
+    filesReady: null,
     csrfToken: null,
     memorySession: null,
   };

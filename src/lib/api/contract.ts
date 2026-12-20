@@ -3,7 +3,7 @@
  * Both implementations (real/ and lib/mock/backend) satisfy this interface, and the
  * rest of the app depends on nothing else.
  *
- * Built so far (Stage 1): A1–A3, C1–C3, H1. Each later stage adds its group here
+ * Built so far: A1–A3, C1–C3, H1 (Stage 1); W1, W2, S1–S6 (Stage 2). Each later stage adds its group here
  * before any screen uses it. No method may exist without an endpoint in the contracts.
  */
 import type {
@@ -17,11 +17,30 @@ import type {
   LoginResponse,
   MeResponse,
   Page,
+  ContentDisposition,
+  ReferenceCheckResponse,
+  ReplaceSourceInput,
+  ReplaceSourceResponse,
+  SearchHit,
+  SearchQuery,
+  SourceBlocksQuery,
+  SourceBlocksResponse,
+  SourceContent,
+  SourceVersionsResponse,
+  UploadSourceInput,
+  UploadSourceResponse,
   Uuid,
+  WorkspaceQuery,
+  WorkspaceResponse,
 } from "./types";
 
 export interface CallOptions {
   signal?: AbortSignal;
+}
+
+/** For the endpoints listed in §1.4: one key per user action, reused when that action is retried. */
+export interface IdempotentOptions extends CallOptions {
+  idempotencyKey: string;
 }
 
 /** A resource read together with the ETag to send back as If-Match. */
@@ -48,6 +67,56 @@ export interface CasesApi {
   get(caseId: Uuid, options?: CallOptions): Promise<WithEtag<CaseDetail>>;
 }
 
+export interface WorkspaceApi {
+  /** W1 · GET /cases/{case_id}/workspace (case.read) */
+  get(caseId: Uuid, query?: WorkspaceQuery, options?: CallOptions): Promise<WorkspaceResponse>;
+  /** W2 · GET /cases/{case_id}/search (case.read) */
+  search(caseId: Uuid, query: SearchQuery, options?: CallOptions): Promise<Page<SearchHit>>;
+}
+
+export interface SourcesApi {
+  /** S1 · POST /cases/{case_id}/sources (case.upload, Idempotency-Key, multipart) */
+  upload(
+    caseId: Uuid,
+    input: UploadSourceInput,
+    options: IdempotentOptions,
+  ): Promise<UploadSourceResponse>;
+  /** S2 · POST /cases/{case_id}/sources/{source_group_id}/revisions (case.upload, Idempotency-Key, multipart) */
+  replace(
+    caseId: Uuid,
+    sourceGroupId: Uuid,
+    input: ReplaceSourceInput,
+    options: IdempotentOptions,
+  ): Promise<ReplaceSourceResponse>;
+  /** S3 · GET /cases/{case_id}/sources/{source_group_id} (case.read) */
+  versions(
+    caseId: Uuid,
+    sourceGroupId: Uuid,
+    options?: CallOptions,
+  ): Promise<SourceVersionsResponse>;
+  /** S4 · GET /cases/{case_id}/source-files/{file_id}/content (case.read) */
+  content(
+    caseId: Uuid,
+    fileId: Uuid,
+    disposition: ContentDisposition,
+    options?: CallOptions,
+  ): Promise<SourceContent>;
+  /** S5 · GET /cases/{case_id}/source-files/{file_id}/blocks (case.read) */
+  blocks(
+    caseId: Uuid,
+    fileId: Uuid,
+    query?: SourceBlocksQuery,
+    options?: CallOptions,
+  ): Promise<SourceBlocksResponse>;
+  /** S6 · GET /cases/{case_id}/source-files/{file_id}/reference-check?against= (case.read) */
+  referenceCheck(
+    caseId: Uuid,
+    fileId: Uuid,
+    againstFileId: Uuid,
+    options?: CallOptions,
+  ): Promise<ReferenceCheckResponse>;
+}
+
 export interface SystemApi {
   /** H1 · GET /health */
   health(options?: CallOptions): Promise<HealthResponse>;
@@ -56,5 +125,7 @@ export interface SystemApi {
 export interface VaidhApi {
   auth: AuthApi;
   cases: CasesApi;
+  workspace: WorkspaceApi;
+  sources: SourcesApi;
   system: SystemApi;
 }

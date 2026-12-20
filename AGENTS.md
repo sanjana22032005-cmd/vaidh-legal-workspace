@@ -42,3 +42,5 @@ use the editor.
 - WebSocket: only the endpoint, event names and close codes in `docs/specs/WEBSOCKET_NOTES.md` are known; message payloads are not specified. Build the REST transport first and never invent payload fields.
 - AI1–AI12 are not implemented in the backend: AI UI is a labelled placeholder, never a mock presented as working.
 - Build one stage of `docs/specs/VAIDH_FRONTEND_PLAN.md` at a time; `roadmap.md` tracks which are done.
+- PDF.js is loaded only through `lib/pdf/pdfjs.ts` (dynamic import, worker from the installed package), never imported statically. Why: it needs browser globals and the page is server-rendered first.
+- File bytes reach the browser only through `api.sources.content` (S4) with the session cookie; never build a URL to a file.

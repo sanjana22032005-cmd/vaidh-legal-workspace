@@ -121,7 +121,8 @@ export interface SourceFile {
   id: Uuid;
   case_id: Uuid;
   source_group_id: Uuid;
-  source_key: string;
+  /** Nullable in the schema (`source_files.source_key`). */
+  source_key: string | null;
   revision_no: number;
   replaces_file_id: Uuid | null;
   is_latest: boolean;
@@ -449,4 +450,136 @@ export interface CaseDetail {
 
 export interface HealthResponse {
   status: "ok";
+}
+
+// ---------- §4.4 Workspace and search ----------
+
+/** W1 lists the latest version of each file, with how many versions exist. */
+export interface WorkspaceSource extends SourceFile {
+  revision_count: number;
+}
+
+export interface WorkspaceResponse {
+  sources: WorkspaceSource[];
+  documents: Document[];
+}
+
+export interface WorkspaceQuery {
+  /** Prefix; omit for everything. */
+  folder_path?: string;
+}
+
+export type SearchScope = "all" | "sources" | "documents";
+
+export interface SearchQuery {
+  /** At least 2 characters. */
+  q: string;
+  scope?: SearchScope;
+  limit?: number;
+}
+
+interface SearchHitBase {
+  title: string;
+  block_ordinal: number | null;
+  page: number | null;
+  /** Plain text, never HTML. */
+  snippet: string;
+  /** [start, end) offsets into `snippet`. */
+  highlights: [number, number][];
+  label: string | null;
+}
+
+/**
+ * W2 result. The contracts show only a source hit; the identifying fields of a
+ * document hit are not specified, so none are typed here.
+ */
+export type SearchHit =
+  | (SearchHitBase & { kind: "source"; source_file_id: Uuid })
+  | (SearchHitBase & { kind: "document" });
+
+// ---------- §4.5 Sources ----------
+
+/** S1 `metadata` part. */
+export interface UploadSourceMetadata {
+  folder_path: string;
+  display_name: string;
+  /** Nullable in the schema; omitted when the file has no manifest label. */
+  source_key?: string;
+}
+
+export interface UploadSourceInput {
+  file: File;
+  metadata: UploadSourceMetadata;
+}
+
+/** S1 response. */
+export interface UploadSourceResponse {
+  source_file: SourceFile;
+  parse: { blocks: number; pages: number | null };
+}
+
+export interface ReplaceSourceInput {
+  file: File;
+  metadata: { replaces_file_id: Uuid };
+}
+
+/** S2 response. */
+export interface ReplaceSourceResponse {
+  source_file: SourceFile;
+  previous: SourceFile;
+  reference_check_href: string;
+}
+
+/** S3 response: newest first. */
+export interface SourceVersionsResponse {
+  source_group_id: Uuid;
+  versions: SourceFile[];
+}
+
+export type ContentDisposition = "attachment" | "inline";
+
+/** S4: the original bytes, fetched with the session cookie. Never a tokenised URL. */
+export interface SourceContent {
+  blob: Blob;
+  media_type: string;
+  /** X-Content-SHA256 */
+  sha256: string | null;
+}
+
+/** S5 item. */
+export interface SourceBlock {
+  ordinal: number;
+  page: number | null;
+  heading_path: string | null;
+  text: string;
+}
+
+export interface SourceBlocksQuery {
+  page?: number;
+  from_ordinal?: number;
+  limit?: number;
+}
+
+export interface SourceBlocksResponse {
+  items: SourceBlock[];
+}
+
+/** S6 mapping. The contracts show `exact | similar` and `valid | needs_review`. */
+export interface ReferenceMapping {
+  from_ordinal: number;
+  from_heading: string | null;
+  to_ordinal: number;
+  to_heading: string | null;
+  match: string;
+  similarity: number;
+  verdict: string;
+}
+
+/** S6 response, computed on demand. */
+export interface ReferenceCheckResponse {
+  from_file: SourceFile;
+  to_file: SourceFile;
+  mappings: ReferenceMapping[];
+  unmatched_new: { ordinal: number; heading: string | null }[];
+  impact: { entries_to_review: Uuid[] };
 }

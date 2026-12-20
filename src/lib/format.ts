@@ -35,3 +35,23 @@ export function initials(name: string): string {
   const last = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "";
   return (first + last).toUpperCase();
 }
+
+/** ISO-8601 UTC timestamp → the reader's local date. */
+export function formatDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString(undefined, { dateStyle: "medium" });
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+const PDF_TYPE = "application/pdf";
+
+export const isPdf = (mediaType: string): boolean => mediaType === PDF_TYPE;
+
+/** Short label for the two accepted file types. */
+export const fileTypeLabel = (mediaType: string): string => (isPdf(mediaType) ? "PDF" : "DOCX");

@@ -16,6 +16,8 @@ export interface RequestOptions {
   query?: Record<string, QueryValue>;
   /** JSON body. */
   body?: unknown;
+  /** multipart/form-data body (uploads). The browser sets the Content-Type and boundary. */
+  form?: FormData;
   /** Required on the endpoints listed in §1.4. One key per user action, reused on retry. */
   idempotencyKey?: string;
   /** Optimistic concurrency (§1.5): `"<version>"` for memberships, `W/"<epoch-µs>"` for cases. */
@@ -66,8 +68,9 @@ export function buildHeaders(
   method: HttpMethod,
   options: RequestOptions,
   requestId: string,
+  accept = "application/json",
 ): Headers {
-  const headers = new Headers({ Accept: "application/json", "X-Request-Id": requestId });
+  const headers = new Headers({ Accept: accept, "X-Request-Id": requestId });
   if (options.body !== undefined) headers.set("Content-Type", "application/json");
   if (STATE_CHANGING.has(method)) {
     const token = getCsrfToken();
@@ -88,19 +91,21 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-export async function request<T>(
+async function send(
   method: HttpMethod,
   path: string,
-  options: RequestOptions = {},
-): Promise<ApiResponse<T>> {
+  options: RequestOptions,
+  accept: string,
+): Promise<{ response: Response; requestId: string }> {
   const requestId = uuid();
   const init: RequestInit = {
     method,
     credentials: "include",
     cache: "no-store",
-    headers: buildHeaders(method, options, requestId),
+    headers: buildHeaders(method, options, requestId, accept),
   };
-  if (options.body !== undefined) init.body = JSON.stringify(options.body);
+  if (options.form) init.body = options.form;
+  else if (options.body !== undefined) init.body = JSON.stringify(options.body);
   if (options.signal) init.signal = options.signal;
 
   let response: Response;
@@ -125,20 +130,51 @@ export async function request<T>(
     if (error.code === "unauthenticated") notifyUnauthenticated();
     throw error;
   }
+  return { response, requestId: echoedId };
+}
 
+export async function request<T>(
+  method: HttpMethod,
+  path: string,
+  options: RequestOptions = {},
+): Promise<ApiResponse<T>> {
+  const { response, requestId } = await send(method, path, options, "application/json");
   const data = response.status === 204 ? undefined : await readJson(response);
   return {
     data: data as T,
     status: response.status,
-    requestId: echoedId,
+    requestId,
     etag: response.headers.get("ETag"),
     idempotentReplay: response.headers.get("Idempotent-Replay") === "true",
   };
 }
 
+export interface BinaryResponse {
+  blob: Blob;
+  contentType: string;
+  headers: Headers;
+  requestId: string;
+}
+
+/** A binary download (S4, D5). The bytes are fetched with the session cookie; no URL is handed out. */
+export async function requestBinary(
+  path: string,
+  options: Omit<RequestOptions, "body" | "form"> = {},
+): Promise<BinaryResponse> {
+  const { response, requestId } = await send("GET", path, options, "*/*");
+  const blob = await response.blob();
+  return {
+    blob,
+    contentType: response.headers.get("Content-Type") ?? blob.type,
+    headers: response.headers,
+    requestId,
+  };
+}
+
 export const http = {
-  get: <T>(path: string, options?: Omit<RequestOptions, "body">) =>
+  get: <T>(path: string, options?: Omit<RequestOptions, "body" | "form">) =>
     request<T>("GET", path, options),
+  getBinary: requestBinary,
   post: <T>(path: string, options?: RequestOptions) => request<T>("POST", path, options),
   put: <T>(path: string, options?: RequestOptions) => request<T>("PUT", path, options),
   patch: <T>(path: string, options?: RequestOptions) => request<T>("PATCH", path, options),

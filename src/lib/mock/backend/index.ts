@@ -6,11 +6,15 @@
 import type { VaidhApi } from "@/lib/api/contract";
 import { mockAuthApi } from "./auth";
 import { mockCasesApi } from "./cases";
+import { mockSourcesApi } from "./sources";
 import { delay } from "./state";
+import { mockWorkspaceApi } from "./workspace";
 
 export const mockApi: VaidhApi = {
   auth: mockAuthApi,
   cases: mockCasesApi,
+  workspace: mockWorkspaceApi,
+  sources: mockSourcesApi,
   system: {
     async health(options) {
       await delay(options?.signal);

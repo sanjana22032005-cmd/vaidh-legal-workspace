@@ -43,6 +43,30 @@ export function AppLink({ dest, children, ...rest }: AppLinkProps) {
           {children}
         </Link>
       );
+    case "source":
+      return (
+        <Link
+          to="/cases/$caseId/sources/$fileId"
+          params={{ caseId: dest.caseId, fileId: dest.fileId }}
+          search={{
+            ...(dest.view ? { view: dest.view } : {}),
+            ...(dest.block !== undefined ? { block: dest.block } : {}),
+          }}
+          {...rest}
+        >
+          {children}
+        </Link>
+      );
+    case "document":
+      return (
+        <Link
+          to="/cases/$caseId/documents/$docId"
+          params={{ caseId: dest.caseId, docId: dest.docId }}
+          {...rest}
+        >
+          {children}
+        </Link>
+      );
   }
 }
 
