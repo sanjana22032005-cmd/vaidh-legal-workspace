@@ -9,12 +9,18 @@ import type { Uuid } from "@/lib/api/types";
 import { uuid } from "@/lib/ids";
 import {
   cases as seedCases,
+  branchSeeds,
   documentSeeds,
+  editOpSeeds,
+  revisionSeeds,
   firms,
   memberships as seedMemberships,
   sourceSeeds,
   users,
+  type BranchRecord,
   type CaseRecord,
+  type EditOpRecord,
+  type RevisionRecord,
   type DocumentRecord,
   type FirmRecord,
   type MembershipRecord,
@@ -39,6 +45,9 @@ export interface MockState {
   memberships: MembershipRecord[];
   sources: SourceRecord[];
   documents: DocumentRecord[];
+  revisions: RevisionRecord[];
+  branches: BranchRecord[];
+  editOps: EditOpRecord[];
   /** Idempotency-Key replays: user + key → request fingerprint and stored result. */
   idempotency: Map<string, { fingerprint: string; result: Promise<unknown> }>;
   filesReady: Promise<void> | null;
@@ -58,6 +67,9 @@ export function getState(): MockState {
     memberships: seedMemberships.map((m) => ({ ...m })),
     sources: sourceSeeds.map((seed) => ({ ...seed, size_bytes: 0, sha256: "", bytes: null })),
     documents: documentSeeds.map((d) => ({ ...d })),
+    revisions: revisionSeeds.map((r) => ({ ...r })),
+    branches: branchSeeds.map((b) => ({ ...b })),
+    editOps: editOpSeeds.map((o) => ({ ...o })),
     idempotency: new Map(),
     filesReady: null,
     csrfToken: null,
@@ -82,6 +94,11 @@ export function delay(signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(new DOMException("Aborted", "AbortError"));
+      return;
+    }
+    // No connection: fail as a real request would, so offline behaviour can be seen on sample data.
+    if (globalThis.navigator?.onLine === false) {
+      reject(new ApiError({ status: 0, code: "network_error", requestId: uuid() }));
       return;
     }
     const timer = setTimeout(resolve, latencyMs);

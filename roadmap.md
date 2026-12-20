@@ -4,13 +4,16 @@ Stages follow `docs/specs/VAIDH_FRONTEND_PLAN.md` §4. Each waits for the user's
 
 - [x] Stage 1: Foundation (shell, routes, API layer, mock, login, session guard, dashboard, create case)
 - [x] Stage 2: Case workspace and sources (W1, W2, S1–S6, PDF.js preview)
-- [ ] Stage 3: Editor and sync (D1, D2, B1, B3–B8; add TipTap)
-- [ ] Stage 4: Branches, versions, comments
-- [ ] Stage 5: Evidence
-- [ ] Stage 6: Reviews and merge
-- [ ] Stage 7: Members, invitations (/invite?token=…), settings, audit
+- [x] Stage 3: Document editor (TipTap, block IDs, working copy over REST with 2-second polling, save version, edit conflicts, read-only mode, offline queue, new draft; D1, D2, B1, B3–B8). Waiting for the user's review before Stage 4
+- [ ] Stage 4: Revision history and branch management, comments (B2, D3–D5, X1, RS1, CM1–CM3)
+- [ ] Stage 5: Evidence extraction and review (E1–E5)
+- [ ] Stage 6: Comparison, three-way merge preview, review requests, partner approval and merge (V1–V9, X2–X4)
+- [ ] Stage 7: Case members and invitations (/invite?token=…), case settings, audit log (M1–M4, I1–I4, C4, AU1)
 - [ ] Stage 8: AI assistance panel as a clearly labelled placeholder only (AI1–AI12 are not implemented in the backend; no mock AI presented as real)
-- [ ] Later: WebSocket transport. Endpoint, event names and close codes are in docs/specs/WEBSOCKET_NOTES.md; message payloads are still not specified, so ask for them before building
+- [ ] Live collaboration and presence over WebSocket. Endpoint, event names and close codes are in docs/specs/WEBSOCKET_NOTES.md; message payloads are still not specified, so ask for them before building
+- [ ] User settings and notifications (requested 20 Dec). The contracts have no endpoints for either (no profile, password change or notification API), so ask what these screens should show before building
+
+The user wants the whole frontend finished before backend integration, one stage per approval: after each stage report pages, components, routes, tests and outstanding issues, then wait. By the end every navigation item must lead to a working page, with no blank pages or dead buttons.
 
 ## Open questions for the backend (waiting on the user)
 

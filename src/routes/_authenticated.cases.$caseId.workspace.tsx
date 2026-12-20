@@ -41,6 +41,16 @@ function Page() {
     [navigate],
   );
 
+  const onOpenDraft = useCallback(
+    (docId: string) =>
+      void navigate({
+        to: "/cases/$caseId/documents/$docId",
+        params: (prev) => ({ ...prev, docId }),
+        search: {},
+      }),
+    [navigate],
+  );
+
   return (
     <WorkspaceScreen
       folder={folder}
@@ -48,6 +58,7 @@ function Page() {
       scope={scope ?? "all"}
       onFolderChange={onFolderChange}
       onSearchChange={onSearchChange}
+      onOpenDraft={onOpenDraft}
     />
   );
 }

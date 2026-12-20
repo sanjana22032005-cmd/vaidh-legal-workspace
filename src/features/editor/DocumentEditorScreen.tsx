@@ -1,0 +1,392 @@
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  CloudOff,
+  Eye,
+  GitBranch,
+  Loader2,
+  Save,
+  ShieldAlert,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { RoleBadge, StatusBadge } from "@/components/data/badges";
+import { ErrorState, NotFoundScreen } from "@/components/feedback/states";
+import { AppLink } from "@/components/nav/AppLink";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useMe } from "@/features/auth/session";
+import { useCan, useCase } from "@/features/cases/CaseLayout";
+import { api, hasCode, type Branch, type BranchRef, type DocumentDetail } from "@/lib/api";
+import { useAsync } from "@/lib/hooks/useAsync";
+import type { SyncClient, SyncSnapshot } from "@/lib/sync/client";
+import { cn } from "@/lib/utils";
+import { DocumentEditor, type DocumentEditorHandle } from "./DocumentEditor";
+import { EditConflictsPanel } from "./EditConflictsPanel";
+import { SaveVersionDialog } from "./SaveVersionDialog";
+import { useBranchSync } from "./useBranchSync";
+
+function Notice({
+  tone,
+  icon,
+  children,
+  action,
+}: {
+  tone: "warning" | "info" | "danger";
+  icon: ReactNode;
+  children: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div
+      role={tone === "danger" ? "alert" : "status"}
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-3 rounded-md border px-3.5 py-2.5 text-sm [&_svg]:size-4 [&_svg]:shrink-0",
+        tone === "warning" && "border-warning/25 bg-warning-soft text-warning",
+        tone === "info" && "border-info/25 bg-info-soft text-info",
+        tone === "danger" && "border-destructive/25 bg-destructive-soft text-destructive",
+      )}
+    >
+      <p className="flex min-w-0 items-start gap-2">
+        <span className="mt-0.5">{icon}</span>
+        <span>{children}</span>
+      </p>
+      {action}
+    </div>
+  );
+}
+
+/** Where the typed text is: on the server, on its way, or only on this device. */
+function SyncStatus({ snapshot }: { snapshot: SyncSnapshot }) {
+  if (snapshot.stopped) {
+    return (
+      <StatusBadge tone="danger" icon={<ShieldAlert aria-hidden />}>
+        Not saved
+      </StatusBadge>
+    );
+  }
+  if (snapshot.mode === "read") {
+    return <StatusBadge icon={<Eye aria-hidden />}>Read only</StatusBadge>;
+  }
+  if (!snapshot.online) {
+    return (
+      <StatusBadge tone="warning" icon={<CloudOff aria-hidden />}>
+        {snapshot.sync === "saved" ? "Offline" : "Offline · changes kept on this device"}
+      </StatusBadge>
+    );
+  }
+  if (snapshot.sync !== "saved") {
+    return <StatusBadge icon={<Loader2 className="animate-spin" aria-hidden />}>Saving…</StatusBadge>;
+  }
+  return (
+    <StatusBadge tone="success" icon={<Check aria-hidden />}>
+      All changes saved
+    </StatusBadge>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="eyebrow">{label}</dt>
+      <dd className="mt-1 text-sm break-words">{children}</dd>
+    </div>
+  );
+}
+
+function BranchEditor({
+  detail,
+  branch,
+  branchRef,
+  client,
+  snapshot,
+}: {
+  detail: DocumentDetail;
+  branch: Branch;
+  branchRef: BranchRef;
+  client: SyncClient;
+  snapshot: SyncSnapshot;
+}) {
+  const me = useMe();
+  const canEdit = useCan("doc.edit");
+  const editorRef = useRef<DocumentEditorHandle>(null);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [conflictCount, setConflictCount] = useState(0);
+  const [resolvedCount, setResolvedCount] = useState(0);
+
+  useEffect(() => client.onRemoteContent((blocks) => editorRef.current?.setBlocks(blocks)), [client]);
+
+  // Closing the tab with unsent text: the browser asks first. (The text is also kept on this device.)
+  const unsent = snapshot.sync !== "saved" && !snapshot.stopped;
+  useEffect(() => {
+    if (!unsent) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsent]);
+
+  const onChange = useCallback((blocks: Parameters<SyncClient["setLocal"]>[0]) => client.setLocal(blocks), [client]);
+  const showBlock = useCallback((blockId: string) => editorRef.current?.showBlock(blockId), []);
+  const onResolved = useCallback(() => {
+    client.clearConflicts();
+    setResolvedCount((n) => n + 1);
+    void client.refresh();
+  }, [client]);
+  const onOutdated = useCallback(() => void client.refresh(), [client]);
+
+  const live = snapshot.branch ?? branch;
+  const editable = snapshot.mode === "edit" && !snapshot.stopped;
+  const reloadKey = `${snapshot.workingVersion}:${snapshot.conflicts.length}:${resolvedCount}`;
+
+  return (
+    <>
+      <div className="mt-5 space-y-2.5">
+        {snapshot.stopped === "access_lost" ? (
+          <Notice tone="danger" icon={<ShieldAlert aria-hidden />}>
+            You no longer have access to this draft. {snapshot.notSaved ? "Your last changes were not saved; the text below is your copy and is read-only." : "The text below is read-only."}
+          </Notice>
+        ) : snapshot.stopped === "read_only" ? (
+          <Notice tone="danger" icon={<ShieldAlert aria-hidden />}>
+            Your role on this case no longer allows editing. Your last changes were not saved; the text below is your
+            copy and is read-only.
+          </Notice>
+        ) : snapshot.stopped === "rejected" ? (
+          <Notice
+            tone="danger"
+            icon={<ShieldAlert aria-hidden />}
+            action={
+              <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
+                Reload the draft
+              </Button>
+            }
+          >
+            Your last changes could not be saved. The text below is your copy; copy anything you need before reloading.
+          </Notice>
+        ) : null}
+        {!snapshot.stopped && snapshot.mode === "read" ? (
+          <Notice tone="info" icon={<Eye aria-hidden />}>
+            You are reading this draft. Your role on this case does not include editing.
+          </Notice>
+        ) : null}
+        {!snapshot.stopped && !snapshot.online ? (
+          <Notice tone="warning" icon={<CloudOff aria-hidden />}>
+            No connection. Keep writing: your changes are kept on this device and sent when the connection returns.
+          </Notice>
+        ) : null}
+        {snapshot.recovered && snapshot.online && !snapshot.stopped ? (
+          <Notice tone="info" icon={<Check aria-hidden />}>
+            Changes you made earlier on this device were sent when the draft opened.
+          </Notice>
+        ) : null}
+        {conflictCount > 0 ? (
+          <Notice
+            tone="warning"
+            icon={<AlertTriangle aria-hidden />}
+            action={
+              <a href="#edit-conflicts" className="font-medium underline underline-offset-4">
+                Review
+              </a>
+            }
+          >
+            {conflictCount === 1 ? "1 edit was" : `${conflictCount} edits were`} not applied because the text had
+            already changed. Both wordings are kept until someone chooses.
+          </Notice>
+        ) : null}
+      </div>
+
+      <div className="mt-6 grid gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5" aria-live="polite">
+              <SyncStatus snapshot={snapshot} />
+              <StatusBadge tone={snapshot.dirty ? "warning" : "neutral"}>
+                {snapshot.dirty ? "Changes since the last saved version" : "Matches the last saved version"}
+              </StatusBadge>
+            </div>
+            {canEdit && editable ? (
+              <Button onClick={() => setSaveOpen(true)} disabled={!snapshot.dirty && snapshot.sync === "saved"}>
+                <Save aria-hidden /> Save version
+              </Button>
+            ) : null}
+          </div>
+          <DocumentEditor ref={editorRef} initialBlocks={client.getBlocks()} editable={editable} onChange={onChange} />
+        </div>
+
+        <aside className="space-y-6">
+          <EditConflictsPanel
+            branchRef={branchRef}
+            userId={me.user.id}
+            canResolve={canEdit && editable}
+            reloadKey={reloadKey}
+            onShowBlock={showBlock}
+            onResolved={onResolved}
+            onCount={setConflictCount}
+          />
+          <section aria-label="About this draft">
+            <h3 className="eyebrow">About this draft</h3>
+            <dl className="mt-2.5 space-y-4 rounded-lg border bg-card p-4 shadow-sheet">
+              <Fact label="Branch">
+                <span className="font-mono text-xs">{live.name}</span>
+                {live.is_default ? <span className="text-muted-foreground"> · main line</span> : null}
+              </Fact>
+              <Fact label="Started by">{live.created_by.display_name}</Fact>
+              {detail.origin ? (
+                <Fact label="Imported from">
+                  <AppLink
+                    dest={{ to: "source", caseId: detail.document.case_id, fileId: detail.origin.id }}
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {detail.origin.display_name}, version {detail.origin.revision_no}
+                  </AppLink>
+                </Fact>
+              ) : null}
+              {snapshot.role ? (
+                <Fact label="Your role">
+                  <RoleBadge role={snapshot.role} />
+                </Fact>
+              ) : null}
+            </dl>
+          </section>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Changes by other people appear here within a few seconds. Live cursors and the list of people currently in
+            the draft are not available yet.
+          </p>
+        </aside>
+      </div>
+
+      {canEdit ? (
+        <SaveVersionDialog
+          branchRef={branchRef}
+          branchName={live.name}
+          headVersion={live.head_version}
+          open={saveOpen}
+          onOpenChange={setSaveOpen}
+          beforeSave={() => client.flush()}
+          onOutdated={onOutdated}
+          onSaved={(result) => {
+            setSaveOpen(false);
+            if (result.unchanged) {
+              toast.info("Nothing to save", { description: "The draft already matches the last saved version." });
+            } else {
+              toast.success(`Version ${result.revision.revision_no} saved`, {
+                description: result.revision.change_note,
+              });
+            }
+            void client.refresh();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The draft editor: D2 for the document and its branches, B5/B6 for the working copy
+ * (REST with polling), B4 to save a version, B7/B8 for edit conflicts.
+ */
+export function DocumentEditorScreen({
+  docId,
+  branchId,
+  onBranchChange,
+}: {
+  docId: string;
+  branchId: string | undefined;
+  onBranchChange: (branchId: string) => void;
+}) {
+  const { detail: caseDetail } = useCase();
+  const caseId = caseDetail.id;
+  const me = useMe();
+  const document = useAsync((signal) => api.documents.get(caseId, docId, { signal }), [caseId, docId]);
+
+  const branches = document.data?.branches ?? [];
+  const branch = branches.find((b) => b.id === branchId) ?? (branchId ? undefined : branches.find((b) => b.is_default) ?? branches[0]);
+  // The hook needs a branch on every render; an empty ID never reaches the server (see below).
+  const sync = useBranchSyncWhen(branch ? { caseId, documentId: docId, branchId: branch.id } : null, me.user.id);
+
+  const back = (
+    <AppLink
+      dest={{ to: "case", caseId, tab: "workspace" }}
+      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+    >
+      <ArrowLeft className="size-4" aria-hidden /> Back to workspace
+    </AppLink>
+  );
+
+  if (document.status === "loading") {
+    return (
+      <div role="status" aria-label="Loading draft" className="mx-auto w-full max-w-6xl space-y-4 px-6 py-8">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-8 w-80 max-w-full" />
+        <Skeleton className="h-[28rem] w-full" />
+      </div>
+    );
+  }
+  if (document.status === "error") {
+    // A draft in another case, or one that does not exist: the same screen either way.
+    if (hasCode(document.error, "not_found")) return <NotFoundScreen className="pt-16" />;
+    return <ErrorState error={document.error} onRetry={document.refetch} className="pt-16" />;
+  }
+  if (!branch) return <NotFoundScreen className="pt-16" />;
+
+  const { client, snapshot } = sync;
+  const branchRef = { caseId, documentId: docId, branchId: branch.id };
+
+  return (
+    <div className="mx-auto w-full max-w-7xl px-6 py-8">
+      {back}
+      <header className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <p className="eyebrow">Draft</p>
+          <h2 className="mt-1 text-2xl font-semibold break-words">{document.data.document.title}</h2>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <GitBranch className="size-4 text-muted-foreground" aria-hidden />
+          <Select value={branch.id} onValueChange={onBranchChange}>
+            <SelectTrigger className="h-9 w-64 bg-paper font-mono text-xs" aria-label="Branch">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {branches.map((item) => (
+                <SelectItem key={item.id} value={item.id} className="font-mono text-xs">
+                  {item.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </header>
+
+      {!client || !snapshot || snapshot.phase === "loading" ? (
+        <div role="status" aria-label="Loading draft text" className="mt-6 space-y-3">
+          <Skeleton className="h-9 w-64" />
+          <Skeleton className="h-[28rem] w-full" />
+        </div>
+      ) : snapshot.phase === "failed" ? (
+        hasCode(snapshot.loadError, "not_found") ? (
+          <NotFoundScreen className="pt-16" />
+        ) : (
+          <ErrorState error={snapshot.loadError} onRetry={() => void client.start()} className="pt-16" />
+        )
+      ) : (
+        <BranchEditor
+          // A different branch is a different text: start the editor afresh.
+          key={branch.id}
+          detail={document.data}
+          branch={branch}
+          branchRef={branchRef}
+          client={client}
+          snapshot={snapshot}
+        />
+      )}
+    </div>
+  );
+}
+
+const NO_BRANCH: BranchRef = { caseId: "", documentId: "", branchId: "" };
+
+/** `useBranchSync`, idle until the document has told us which branch to open. */
+function useBranchSyncWhen(ref: BranchRef | null, userId: string) {
+  return useBranchSync(ref ?? NO_BRANCH, userId);
+}

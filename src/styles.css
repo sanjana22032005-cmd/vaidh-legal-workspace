@@ -237,3 +237,77 @@
   font-size: 1.0625rem;
   line-height: 1.75;
 }
+
+/* The draft in the editor: one element per block, flat (lists are blocks with a depth). */
+.vaidh-doc {
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  outline: none;
+  counter-reset: vaidh-li;
+}
+.vaidh-doc > * {
+  margin: 0;
+  scroll-margin-top: 8rem;
+}
+.vaidh-doc > * + * {
+  margin-top: 0.85em;
+}
+.vaidh-doc > :not([data-list="numbered"]) {
+  counter-reset: vaidh-li;
+}
+.vaidh-doc h1 {
+  font-size: 1.75rem;
+  line-height: 1.25;
+  font-weight: 600;
+  text-align: center;
+  margin-bottom: 1.2em;
+}
+.vaidh-doc h2 {
+  font-size: 1.2rem;
+  line-height: 1.4;
+  font-weight: 600;
+  margin-top: 1.6em;
+}
+.vaidh-doc h3,
+.vaidh-doc h4,
+.vaidh-doc h5,
+.vaidh-doc h6 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  margin-top: 1.3em;
+}
+.vaidh-doc p[data-list] {
+  position: relative;
+  padding-left: calc(1.6rem + var(--depth, 0) * 1.5rem);
+}
+.vaidh-doc p[data-list] + p[data-list] {
+  margin-top: 0.3em;
+}
+.vaidh-doc p[data-list]::before {
+  position: absolute;
+  left: calc(var(--depth, 0) * 1.5rem);
+  width: 1.2rem;
+  text-align: right;
+  color: var(--color-muted-foreground);
+}
+.vaidh-doc p[data-list="bullet"]::before {
+  content: "•";
+}
+.vaidh-doc p[data-list="numbered"] {
+  counter-increment: vaidh-li;
+}
+.vaidh-doc p[data-list="numbered"]::before {
+  content: counter(vaidh-li) ".";
+}
+.vaidh-doc .is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--color-muted-foreground);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+.vaidh-doc [data-flash="true"] {
+  background-color: var(--color-warning-soft);
+  transition: background-color 0.4s;
+}

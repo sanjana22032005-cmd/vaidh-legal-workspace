@@ -1,25 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { StagePlaceholder } from "@/components/feedback/StagePlaceholder";
+import { useCallback } from "react";
+import { DocumentEditorScreen } from "@/features/editor/DocumentEditorScreen";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/_authenticated/cases/$caseId/documents/$docId/")({
+  validateSearch: (search): { branch?: string } => {
+    const branch = search["branch"];
+    return typeof branch === "string" && branch !== "" ? { branch } : {};
+  },
   head: () => pageHead("Draft", "A draft in this case."),
   component: Page,
 });
 
 function Page() {
-  return (
-    <StagePlaceholder
-      stage={3}
-      title="Draft editor"
-      summary="Write and revise the draft together with the rest of the team."
-      items={[
-        "Rich text editing with stable paragraphs",
-        "Saved, unsaved and offline status",
-        "Save a version",
-        "Resolve edit conflicts",
-        "Read-only view for reviewers",
-      ]}
-    />
+  const { docId } = Route.useParams();
+  const { branch } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const onBranchChange = useCallback(
+    (next: string) => void navigate({ to: ".", search: { branch: next } }),
+    [navigate],
   );
+  return <DocumentEditorScreen docId={docId} branchId={branch} onBranchChange={onBranchChange} />;
 }

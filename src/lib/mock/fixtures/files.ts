@@ -110,7 +110,7 @@ export const sourceSeeds: readonly SourceSeed[] = [
         ["1. Effective date", "This agreement takes effect on 15 June 2027."],
         [
           "2. Liability cap",
-          "The Seller's aggregate liability under this agreement shall not exceed INR 3,000,000. This cap applies to all claims taken together.",
+          "The Seller's aggregate liability under this agreement shall not exceed INR 3,000,000. This amount is subject to negotiation and partner review.",
         ],
         ["3. Confidentiality", CONFIDENTIALITY],
       ],

@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { clearAllSyncStorage } from "@/lib/sync/storage";
 import { api, hasCode, onUnauthenticated, type LoginRequest, type MeResponse } from "@/lib/api";
 
 export type SessionState =
@@ -84,6 +85,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       await api.auth.logout();
     } finally {
+      // Unsent draft text kept for offline recovery does not outlive the session.
+      clearAllSyncStorage();
       generation.current++;
       setState({ status: "unauthenticated", byUser: true });
     }

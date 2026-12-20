@@ -1,4 +1,4 @@
-import { FolderOpen, Search, Upload, X } from "lucide-react";
+import { FilePlus2, FolderOpen, Search, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, ListSkeleton } from "@/components/feedback/states";
@@ -9,6 +9,7 @@ import { useCan, useCase } from "@/features/cases/CaseLayout";
 import { api, type SearchScope } from "@/lib/api";
 import { buildFolderTree, folderPaths, isInFolder } from "@/lib/folders";
 import { useAsync } from "@/lib/hooks/useAsync";
+import { CreateDraftDialog } from "./CreateDraftDialog";
 import { DraftList, SourceList } from "./FileList";
 import { FolderTree } from "./FolderTree";
 import { SearchResults } from "./SearchResults";
@@ -47,17 +48,22 @@ export function WorkspaceScreen({
   scope,
   onFolderChange,
   onSearchChange,
+  onOpenDraft,
 }: {
   folder: string | undefined;
   q: string;
   scope: SearchScope;
   onFolderChange: (folder: string | undefined) => void;
   onSearchChange: (q: string, scope: SearchScope) => void;
+  /** Called with the new draft's ID once it has been created. */
+  onOpenDraft: (docId: string) => void;
 }) {
   const { detail } = useCase();
   const caseId = detail.id;
   const canUpload = useCan("case.upload");
+  const canEdit = useCan("doc.edit");
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [draftOpen, setDraftOpen] = useState(false);
 
   // The whole case is loaded once so the folder tree stays complete while a folder is open.
   const workspace = useAsync((signal) => api.workspace.get(caseId, {}, { signal }), [caseId]);
@@ -82,11 +88,21 @@ export function WorkspaceScreen({
   const shownDocuments = documents.filter((d) => isInFolder(d.folder_path, folder));
   const caseIsEmpty = sources.length + documents.length === 0;
 
-  const uploadButton = canUpload ? (
-    <Button onClick={() => setUploadOpen(true)}>
-      <Upload aria-hidden /> Upload file
-    </Button>
-  ) : null;
+  const uploadButton =
+    canUpload || canEdit ? (
+      <div className="flex flex-wrap gap-2">
+        {canEdit ? (
+          <Button variant="outline" onClick={() => setDraftOpen(true)}>
+            <FilePlus2 aria-hidden /> New draft
+          </Button>
+        ) : null}
+        {canUpload ? (
+          <Button onClick={() => setUploadOpen(true)}>
+            <Upload aria-hidden /> Upload file
+          </Button>
+        ) : null}
+      </div>
+    ) : null;
 
   return (
     <div className="mx-auto w-full max-w-6xl px-6 py-8">
@@ -265,6 +281,20 @@ export function WorkspaceScreen({
                   : `${parse.blocks} ${parse.blocks === 1 ? "passage" : "passages"} read.`,
             });
             workspace.refetch();
+          }}
+        />
+      ) : null}
+      {canEdit ? (
+        <CreateDraftDialog
+          caseId={caseId}
+          open={draftOpen}
+          onOpenChange={setDraftOpen}
+          sources={sources}
+          defaultFolder={folder ?? "Drafts"}
+          onCreated={({ document }) => {
+            setDraftOpen(false);
+            toast.success(`${document.title} was created`);
+            onOpenDraft(document.id);
           }}
         />
       ) : null}

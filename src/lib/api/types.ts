@@ -65,13 +65,22 @@ export interface Run {
   italic: boolean;
 }
 
+/**
+ * Schema §2.5 gives the shape `{ kind, depth }`. The values of `kind` are not listed;
+ * the editor writes "bullet" and "numbered" (the two list kinds D5 exports).
+ */
+export interface BlockList {
+  kind: string;
+  depth: number;
+}
+
 export interface Block {
   block_id: Uuid;
   type: BlockType;
   level: number | null;
-  /** Shape is not specified beyond `null` in §3; typed when the editor stage needs it. */
-  list: unknown;
-  lang: string;
+  /** Set for `list_item` blocks (schema §2.5). */
+  list: BlockList | null;
+  lang: string | null;
   runs: Run[];
 }
 
@@ -582,4 +591,124 @@ export interface ReferenceCheckResponse {
   mappings: ReferenceMapping[];
   unmatched_new: { ordinal: number; heading: string | null }[];
   impact: { entries_to_review: Uuid[] };
+}
+
+// ---------- §4.6 Documents ----------
+
+/** D1 request: import a source file version, or start blank. */
+export type CreateDocumentRequest =
+  | { mode: "import"; source_file_id: Uuid; title: string; folder_path: string }
+  | { mode: "blank"; title: string; folder_path: string };
+
+/** D1 response. */
+export interface CreateDocumentResponse {
+  document: Document;
+  main_branch: Branch;
+  initial_revision: RevisionSummary;
+}
+
+/** D2 response. */
+export interface DocumentDetail {
+  document: Document;
+  branches: Branch[];
+  origin: SourceFile | null;
+}
+
+// ---------- §4.9 Branches and live editing ----------
+
+/** B3 response. */
+export interface BranchDetail extends Branch {
+  open_edit_conflicts: number;
+  open_reviews: Uuid[];
+}
+
+/** B4 request. */
+export interface SaveVersionRequest {
+  change_note: string;
+  expected_head_version: number;
+}
+
+/** B4 response. `unchanged` is true when the working copy was clean and nothing was created. */
+export interface SaveVersionResponse {
+  unchanged: boolean;
+  revision: RevisionSummary;
+  branch: Branch;
+  superseded_approval_ids: Uuid[];
+}
+
+/** B5 response: the live working copy. There is no log to replay. */
+export interface WorkingCopy {
+  branch: Branch;
+  blocks: WorkingBlock[];
+  working_version: number;
+  saved_version: number;
+  head_revision_id: Uuid;
+  /** `read` for reviewers. */
+  mode: "edit" | "read";
+  role: CaseRole;
+  membership_version: number;
+}
+
+/** One change inside an op. `base_rev` is the block `rev` the client based its change on. */
+export type EditChange =
+  | { block_id: Uuid; action: "update"; base_rev: number; block: Block }
+  | { block_id: Uuid; action: "insert"; after_block_id: Uuid | null; base_rev: number; block: Block }
+  | { block_id: Uuid; action: "delete"; base_rev: number }
+  | { block_id: Uuid; action: "move"; after_block_id: Uuid | null; base_rev: number };
+
+/** B6 request. `client_id` + `op_id` is the idempotency key. */
+export interface EditOp {
+  client_id: Uuid;
+  op_id: Uuid;
+  base_version: number;
+  changes: EditChange[];
+}
+
+/**
+ * A block the server did not apply. Both versions are retained.
+ * The contracts show both sides as blocks; a side is null here when that side deleted the block.
+ */
+export interface OpConflict {
+  block_id: Uuid;
+  reason: string;
+  theirs: WorkingBlock | null;
+  yours: Block | null;
+}
+
+/** B6 response. */
+export interface OpResult {
+  status: "applied" | "conflicted";
+  /** True when this op_id was already processed; the original result is returned unchanged. */
+  duplicate: boolean;
+  applied_version: number | null;
+  working_version: number;
+  applied_block_ids: Uuid[];
+  conflicts: OpConflict[];
+}
+
+export type EditConflictStatus = "conflicted" | "resolved";
+
+/** B7 item: the unresolved conflicts retained from one op. */
+export interface EditConflictGroup {
+  op_id: Uuid;
+  author: UserRef;
+  created_at: IsoTimestamp;
+  status: EditConflictStatus;
+  conflicts: { block_id: Uuid; theirs: Block | null; yours: Block | null }[];
+}
+
+export type ConflictChoice = "theirs" | "yours" | "custom";
+
+/** B8 request. */
+export interface ResolveEditConflictRequest {
+  resolutions: ({ block_id: Uuid; choice: "theirs" | "yours" } | { block_id: Uuid; choice: "custom"; block: Block })[];
+}
+
+/** B8 response. */
+export interface ResolveEditConflictResponse {
+  op_id: Uuid;
+  status: "resolved";
+  resolution: string;
+  applied_version: number | null;
+  working_version: number;
 }

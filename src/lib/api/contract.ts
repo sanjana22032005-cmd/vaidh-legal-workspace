@@ -3,10 +3,24 @@
  * Both implementations (real/ and lib/mock/backend) satisfy this interface, and the
  * rest of the app depends on nothing else.
  *
- * Built so far: A1–A3, C1–C3, H1 (Stage 1); W1, W2, S1–S6 (Stage 2). Each later stage adds its group here
+ * Built so far: A1–A3, C1–C3, H1 (Stage 1); W1, W2, S1–S6 (Stage 2); D1, D2, B1, B3–B8 (Stage 3). Each later stage adds its group here
  * before any screen uses it. No method may exist without an endpoint in the contracts.
  */
 import type {
+  BranchDetail,
+  Branch,
+  CreateDocumentRequest,
+  CreateDocumentResponse,
+  DocumentDetail,
+  EditConflictGroup,
+  EditConflictStatus,
+  EditOp,
+  OpResult,
+  ResolveEditConflictRequest,
+  ResolveEditConflictResponse,
+  SaveVersionRequest,
+  SaveVersionResponse,
+  WorkingCopy,
   CaseDetail,
   CaseListQuery,
   CaseSummary,
@@ -117,6 +131,46 @@ export interface SourcesApi {
   ): Promise<ReferenceCheckResponse>;
 }
 
+/** Identifies one branch: `{BR}` = /cases/{case_id}/documents/{document_id}/branches/{branch_id}. */
+export interface BranchRef {
+  caseId: Uuid;
+  documentId: Uuid;
+  branchId: Uuid;
+}
+
+export interface DocumentsApi {
+  /** D1 · POST /cases/{case_id}/documents (doc.edit, Idempotency-Key) */
+  create(caseId: Uuid, body: CreateDocumentRequest, options: IdempotentOptions): Promise<CreateDocumentResponse>;
+  /** D2 · GET {DOC} (case.read) */
+  get(caseId: Uuid, documentId: Uuid, options?: CallOptions): Promise<DocumentDetail>;
+}
+
+export interface BranchesApi {
+  /** B1 · GET {DOC}/branches (case.read) */
+  list(caseId: Uuid, documentId: Uuid, options?: CallOptions): Promise<{ items: Branch[] }>;
+  /** B3 · GET {BR} (case.read) */
+  get(ref: BranchRef, options?: CallOptions): Promise<BranchDetail>;
+  /** B4 · POST {BR}/revisions: save version (doc.edit, Idempotency-Key) */
+  saveVersion(ref: BranchRef, body: SaveVersionRequest, options: IdempotentOptions): Promise<SaveVersionResponse>;
+  /** B5 · GET {BR}/working-copy (case.read) */
+  workingCopy(ref: BranchRef, options?: CallOptions): Promise<WorkingCopy>;
+  /** B6 · POST {BR}/ops (doc.edit; keyed by client_id + op_id, no Idempotency-Key) */
+  submitOp(ref: BranchRef, op: EditOp, options?: CallOptions): Promise<OpResult>;
+  /** B7 · GET {BR}/edit-conflicts (case.read) */
+  editConflicts(
+    ref: BranchRef,
+    query?: { status?: EditConflictStatus },
+    options?: CallOptions,
+  ): Promise<{ items: EditConflictGroup[] }>;
+  /** B8 · POST {BR}/edit-conflicts/{op_id}/resolve (doc.edit) */
+  resolveEditConflict(
+    ref: BranchRef,
+    opId: Uuid,
+    body: ResolveEditConflictRequest,
+    options?: CallOptions,
+  ): Promise<ResolveEditConflictResponse>;
+}
+
 export interface SystemApi {
   /** H1 · GET /health */
   health(options?: CallOptions): Promise<HealthResponse>;
@@ -127,5 +181,7 @@ export interface VaidhApi {
   cases: CasesApi;
   workspace: WorkspaceApi;
   sources: SourcesApi;
+  documents: DocumentsApi;
+  branches: BranchesApi;
   system: SystemApi;
 }

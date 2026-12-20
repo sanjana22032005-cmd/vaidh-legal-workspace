@@ -45,3 +45,5 @@ use the editor.
 - PDF.js is loaded only through `lib/pdf/pdfjs.ts` (dynamic import, worker from the installed package), never imported statically. Why: it needs browser globals and the page is server-rendered first.
 - File bytes reach the browser only through `api.sources.content` (S4) with the session cookie; never build a URL to a file.
 - Google sign-in lives in `features/auth/googleSignIn.ts`; it stays `GOOGLE_SIGN_IN_CONFIGURED = false` and network-free until the backend OAuth endpoints are in the contracts. Success is only ever a session cookie set by the backend, read through `GET /auth/me`.
+- Editor sync lives in `lib/sync/` (`blocks.ts` model and diff, `client.ts`, `storage.ts`) with no React or router imports, and reaches the server only through `SyncTransport`; a WebSocket transport is added behind that interface, not in the editor. Why: the server is authoritative per block and the REST fallback must stay complete.
+- The editor document is flat: one top-level TipTap node per canonical block, each with its `block_id`; list items are blocks with `kind` and `depth`, never nested lists. Why: ops, conflicts and comments address blocks by ID.
