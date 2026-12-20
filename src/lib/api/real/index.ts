@@ -1,4 +1,5 @@
 import type { VaidhApi } from "../contract";
+import { realAuditApi, realInvitationsApi, realMembersApi } from "./access";
 import { realAuthApi } from "./auth";
 import { realCasesApi } from "./cases";
 import { realBranchesApi, realCommentsApi, realDocumentsApi } from "./documents";
@@ -11,6 +12,9 @@ import { realWorkspaceApi } from "./workspace";
 export const realApi: VaidhApi = {
   auth: realAuthApi,
   cases: realCasesApi,
+  members: realMembersApi,
+  invitations: realInvitationsApi,
+  audit: realAuditApi,
   workspace: realWorkspaceApi,
   sources: realSourcesApi,
   documents: realDocumentsApi,

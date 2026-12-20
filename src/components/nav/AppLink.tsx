@@ -13,6 +13,7 @@ const CASE_TAB_ROUTE = {
   reviews: "/cases/$caseId/reviews",
   merges: "/cases/$caseId/merges",
   members: "/cases/$caseId/members",
+  assistant: "/cases/$caseId/assistant",
   settings: "/cases/$caseId/settings",
   audit: "/cases/$caseId/audit",
 } as const satisfies Record<CaseTab, string>;
@@ -23,6 +24,7 @@ interface AppLinkProps {
   children: ReactNode;
   "aria-current"?: "page";
   "aria-label"?: string;
+  onClick?: () => void;
 }
 
 export function AppLink({ dest, children, ...rest }: AppLinkProps) {
@@ -36,6 +38,18 @@ export function AppLink({ dest, children, ...rest }: AppLinkProps) {
     case "login":
       return (
         <Link to="/login" {...rest}>
+          {children}
+        </Link>
+      );
+    case "notifications":
+      return (
+        <Link to="/notifications" search={dest.filter ? { filter: dest.filter } : {}} {...rest}>
+          {children}
+        </Link>
+      );
+    case "settings":
+      return (
+        <Link to="/settings" {...rest}>
           {children}
         </Link>
       );

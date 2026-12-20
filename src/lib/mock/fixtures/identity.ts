@@ -55,6 +55,8 @@ export interface MembershipRecord {
   role: CaseRole;
   status: "active" | "revoked";
   membership_version: number;
+  /** Set when an invitation created this membership (`granted_via_invitation_id`). */
+  granted_via_invitation_id?: Uuid;
 }
 
 export const firms: readonly FirmRecord[] = [
@@ -209,6 +211,8 @@ export const memberships: readonly MembershipRecord[] = [
     role: "reviewer",
     status: "active",
     membership_version: 1,
+    // INV-KABIR (fixtures/access.ts) produced this membership.
+    granted_via_invitation_id: id("0801"),
   },
   {
     id: id("0047"),

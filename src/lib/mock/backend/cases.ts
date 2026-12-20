@@ -1,7 +1,10 @@
 import type { CasesApi } from "@/lib/api/contract";
-import type { CaseSummary } from "@/lib/api/types";
+import type { CaseDetail, CaseSummary } from "@/lib/api/types";
+import type { MembershipRecord } from "../fixtures";
 import { uuid } from "@/lib/ids";
 import type { CaseRecord } from "../fixtures";
+import { requireCase } from "./access";
+import { recordAudit } from "./auditLog";
 import { ROLE_PERMISSIONS } from "./permissions";
 import { activeMembership, delay, fail, getState, mockNow, requireCsrf, requireUser } from "./state";
 
@@ -27,6 +30,22 @@ function summary(c: CaseRecord, role: CaseSummary["my_role"]): CaseSummary {
 /** Weak ETag from updated_at as epoch microseconds (§1.5). */
 function caseEtag(c: CaseRecord): string {
   return `W/"${Date.parse(c.updated_at) * 1000}"`;
+}
+
+function detail(c: CaseRecord, membership: MembershipRecord): CaseDetail {
+  return {
+    id: c.id,
+    client_name: c.client_name,
+    external_ref: c.external_ref,
+    name: c.name,
+    restricted: c.restricted,
+    ai_enabled: c.ai_enabled,
+    status: c.status,
+    my_role: membership.role,
+    membership_version: membership.membership_version,
+    my_permissions: [...ROLE_PERMISSIONS[membership.role]],
+    updated_at: c.updated_at,
+  };
 }
 
 export const mockCasesApi: CasesApi = {
@@ -110,21 +129,48 @@ export const mockCasesApi: CasesApi = {
     const c = getState().cases.find((x) => x.id === caseId);
     const membership = c ? activeMembership(user.id, c.id) : undefined;
     if (!c || !membership) notFound();
-    return {
-      data: {
-        id: c.id,
-        client_name: c.client_name,
-        external_ref: c.external_ref,
-        name: c.name,
-        restricted: c.restricted,
-        ai_enabled: c.ai_enabled,
-        status: c.status,
-        my_role: membership.role,
-        membership_version: membership.membership_version,
-        my_permissions: [...ROLE_PERMISSIONS[membership.role]],
-        updated_at: c.updated_at,
-      },
-      etag: caseEtag(c),
-    };
+    return { data: detail(c, membership), etag: caseEtag(c) };
+  },
+
+  async update(caseId, body, options) {
+    await delay(options?.signal);
+    requireCsrf();
+    const { user, caseRecord: c, membership } = requireCase(caseId, "members.manage", "case.updated");
+    if (!options?.ifMatch) fail(428, "precondition_required", "If-Match is required.");
+    if (options.ifMatch !== caseEtag(c)) fail(412, "precondition_failed", "The case changed.");
+    const name = body.name === undefined ? c.name : body.name.trim();
+    if (name === "" || name.length > 300) fail(422, "validation_error", "The name must be 1 to 300 characters.", { field: "name" });
+    if (body.status !== undefined && body.status !== "open" && body.status !== "closed") {
+      fail(422, "validation_error", "Unknown status.", { field: "status" });
+    }
+    const restricted = body.restricted ?? c.restricted;
+    if (restricted && body.ai_enabled === true) {
+      fail(422, "validation_error", "AI assistance cannot be turned on for a restricted case.", { field: "ai_enabled" });
+    }
+    // Restricting a case always turns AI assistance off.
+    const ai_enabled = restricted ? false : (body.ai_enabled ?? c.ai_enabled);
+    const status = body.status ?? c.status;
+    const changed: string[] = [];
+    if (name !== c.name) changed.push("name");
+    if (status !== c.status) changed.push("status");
+    if (restricted !== c.restricted) changed.push("restricted");
+    if (ai_enabled !== c.ai_enabled) changed.push("ai_enabled");
+    if (changed.length > 0) {
+      c.name = name;
+      c.status = status;
+      c.restricted = restricted;
+      c.ai_enabled = ai_enabled;
+      c.updated_at = mockNow();
+      recordAudit({
+        case_id: c.id,
+        actor_user_id: user.id,
+        action: "case.updated",
+        entity_type: "case",
+        entity_id: c.id,
+        // Which settings changed and the new flags; never the name itself.
+        details: { changed, status, restricted, ai_enabled },
+      });
+    }
+    return { data: detail(c, membership), etag: caseEtag(c) };
   },
 };

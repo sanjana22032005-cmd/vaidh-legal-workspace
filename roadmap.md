@@ -7,13 +7,13 @@ Stages follow `docs/specs/VAIDH_FRONTEND_PLAN.md` §4. Each waits for the user's
 - [x] Stage 3: Document editor (TipTap, block IDs, working copy over REST with 2-second polling, save version, edit conflicts, read-only mode, offline queue, new draft; D1, D2, B1, B3–B8)
 - [x] Stage 4: Version history page (timeline D3, version viewer D4, DOCX export D5, comparison X1, restore RS1), branches (list, create B2, guarded switching), comments in the editor (CM1–CM3: threads, replies, resolve/reopen, paragraph markers). Shapes follow docs/specs/openapi.json. Approved 20 Dec
 - [x] Stage 5: Evidence (E1–E5): evidence page with summary, filters, search and table; extraction; corrections; partner approval and withdrawal; detail panel with source link
-- [x] Stage 6: Reviews and merge (X1–X4, V1–V9): case-wide reviews page, new review, review page (side-by-side comparison, three-way merge, conflict resolution, feedback, partner approval, merge), merge history. Shapes follow docs/specs/BACKEND_REFERENCE_STAGE5_6.md. Waiting for the user's review before Stage 7
-- [ ] Stage 7: Case members and invitations (/invite?token=…), case settings, audit log (M1–M4, I1–I4, C4, AU1)
-- [ ] Stage 8: AI assistance panel as a clearly labelled placeholder only (AI1–AI12 are not implemented in the backend; no mock AI presented as real)
+- [x] Stage 6: Reviews and merge (X1–X4, V1–V9): case-wide reviews page, new review, review page (side-by-side comparison, three-way merge, conflict resolution, feedback, partner approval, merge), merge history. Shapes follow docs/specs/BACKEND_REFERENCE_STAGE5_6.md. Approved 20 Dec
+- [x] Stage 7 (the user's "Remaining Modules" brief, 20 Dec): case members (M1–M4), invitations and the acceptance page at /invite?token=… (I1–I4), case settings (C4), audit log (AU1), account settings at /settings, notifications at /notifications, AI assistant placeholder as a case tab, breadcrumbs and the bell in the top bar. Waiting for the user's review; backend integration is the next stage and must not start unasked
+- [x] AI assistance: a clearly labelled placeholder only (AI1–AI12 are not implemented in the backend; nothing is sent anywhere and no suggestion is produced)
 - [ ] Live collaboration and presence over WebSocket. Endpoint, events, close codes and (since 20 Dec, from the backend source) the message payloads are in docs/specs/WEBSOCKET_NOTES.md. Not started; needs the user's go-ahead
-- [ ] User settings and notifications (requested 20 Dec). The contracts have no endpoints for either (no profile, password change or notification API), so ask what these screens should show before building
+- [x] User settings and notifications (built in Stage 7 as the brief asked). The contracts have no endpoints for either, so the profile is read-only from A3, notification preferences are a preview that is not saved, and notifications are sample records behind `lib/notifications` (in real mode the page says they are not available)
 
-The user will send the complete backend and frontend ZIP (OpenAPI and backend documentation) before Stage 8; until then everything runs on the isolated sample services.
+The user will send the complete backend and frontend ZIP (OpenAPI and backend documentation) before backend integration; until then everything runs on the isolated sample services.
 
 The user wants the whole frontend finished before backend integration, one stage per approval: after each stage report pages, components, routes, tests and outstanding issues, then wait. By the end every navigation item must lead to a working page, with no blank pages or dead buttons.
 
@@ -22,6 +22,18 @@ The user wants the whole frontend finished before backend integration, one stage
 No publicly reachable HTTPS backend is configured and the hosted preview must not call 127.0.0.1, so nothing has been run against FastAPI. The real services in `src/lib/api/real/` are written against the contracts and the backend source and tested only against a stubbed fetch. Never report a backend integration test as passed unless it ran against the real backend.
 
 ## Open questions for the backend (waiting on the user)
+
+Stage 7:
+- AU1 (`GET /cases/{case_id}/audit`) is in the API contracts but not in docs/specs/openapi.json. The app follows the contracts.
+- Audit action names for members and invitations: the contracts name only `access.member_revoked` and `case.updated`. The sample log uses `access.member_granted`, `access.member_role_changed`, `access.member_reinstated`, `access.invitation_created`, `access.invitation_revoked`, `access.invitation_redeemed` as placeholders; the screen shows any action it does not know from its code.
+- I4 gives no way to look at an invitation before redeeming it, so the acceptance page cannot name the case or role until after acceptance.
+- I4: what happens when the invited email belongs to an account in another firm (sample service: 410 like any unavailable invitation), and when an outside guest redeems an editor invitation (sample service: 422, because a guest may only be a reviewer)?
+- I1: is an editor invitation to a brand-new outside person refused at creation or only at redemption?
+- I3: can an expired invitation be revoked (sample service: yes), and is revoking twice a 204 or a 409 (sample service: 204)?
+- M2: adding someone whose membership was revoked earlier: `membership_exists` (sample service) or a reinstatement?
+- M1: are revoked members returned to every member or only to partners (sample service: everyone, without emails)?
+- C4: what "closed" changes besides the status flag is not specified; the settings page says only that the case is marked closed.
+- No endpoints exist for: profile or password change, notification list/read marks/preferences, firm details beyond the name and the caller's firm role in A3.
 
 - E4: the contracts say a withdrawn approval can be given again; the backend source refuses any entry whose `approved_at` was ever set. The app follows the source and explains the refusal.
 - E1 returns no trace of a withdrawn approval and no extractor version or method, so "revoked" counts and approval history cannot be shown from it (they are in the audit log, Stage 7).

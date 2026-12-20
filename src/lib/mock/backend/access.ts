@@ -2,7 +2,8 @@
 import type { CasePermission, UserRef, Uuid } from "@/lib/api/types";
 import type { CaseRecord, MembershipRecord, UserRecord } from "../fixtures";
 import { ROLE_PERMISSIONS } from "./permissions";
-import { activeMembership, fail, getState, requireUser } from "./state";
+import { uuid } from "@/lib/ids";
+import { activeMembership, fail, getState, mockNow, requireUser } from "./state";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -18,6 +19,8 @@ export function isUuid(value: string): boolean {
 export function requireCase(
   caseId: Uuid,
   permission: CasePermission,
+  /** Names the attempt in the audit log when it is refused. */
+  auditAction = "case.access",
 ): { user: UserRecord; caseRecord: CaseRecord; membership: MembershipRecord } {
   const user = requireUser();
   if (!isUuid(caseId)) notFound();
@@ -25,6 +28,21 @@ export function requireCase(
   const membership = caseRecord ? activeMembership(user.id, caseRecord.id) : undefined;
   if (!caseRecord || !membership) notFound();
   if (!ROLE_PERMISSIONS[membership.role].includes(permission)) {
+    // A refused attempt by a member is recorded with a reason code, never a resource name.
+    getState().audit.push({
+      id: uuid(),
+      occurred_at: mockNow(),
+      case_id: caseRecord.id,
+      actor_user_id: user.id,
+      action: auditAction,
+      outcome: "denied",
+      entity_type: "case",
+      entity_id: caseRecord.id,
+      document_id: null,
+      branch_id: null,
+      revision_id: null,
+      details: { reason: "permission_denied", required_permission: permission },
+    });
     fail(403, "permission_denied", `Requires ${permission}.`, { required_permission: permission });
   }
   return { user, caseRecord, membership };

@@ -14,8 +14,11 @@ import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated.dashboard'
+import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated.notifications'
+import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated.settings'
 import { Route as AuthenticatedCasesCaseIdRouteImport } from './routes/_authenticated.cases.$caseId'
 import { Route as AuthenticatedCasesCaseIdIndexRouteImport } from './routes/_authenticated.cases.$caseId.index'
+import { Route as AuthenticatedCasesCaseIdAssistantRouteImport } from './routes/_authenticated.cases.$caseId.assistant'
 import { Route as AuthenticatedCasesCaseIdAuditRouteImport } from './routes/_authenticated.cases.$caseId.audit'
 import { Route as AuthenticatedCasesCaseIdEvidenceRouteImport } from './routes/_authenticated.cases.$caseId.evidence'
 import { Route as AuthenticatedCasesCaseIdMembersRouteImport } from './routes/_authenticated.cases.$caseId.members'
@@ -53,6 +56,17 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedNotificationsRoute =
+  AuthenticatedNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedCasesCaseIdRoute =
   AuthenticatedCasesCaseIdRouteImport.update({
     id: '/cases/$caseId',
@@ -63,6 +77,12 @@ const AuthenticatedCasesCaseIdIndexRoute =
   AuthenticatedCasesCaseIdIndexRouteImport.update({
     id: '/',
     path: '/',
+    getParentRoute: () => AuthenticatedCasesCaseIdRoute,
+  } as any)
+const AuthenticatedCasesCaseIdAssistantRoute =
+  AuthenticatedCasesCaseIdAssistantRouteImport.update({
+    id: '/assistant',
+    path: '/assistant',
     getParentRoute: () => AuthenticatedCasesCaseIdRoute,
   } as any)
 const AuthenticatedCasesCaseIdAuditRoute =
@@ -143,7 +163,10 @@ export interface FileRoutesByFullPath {
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
+  '/settings': typeof AuthenticatedSettingsRoute
   '/cases/$caseId': typeof AuthenticatedCasesCaseIdRouteWithChildren
+  '/cases/$caseId/assistant': typeof AuthenticatedCasesCaseIdAssistantRoute
   '/cases/$caseId/audit': typeof AuthenticatedCasesCaseIdAuditRoute
   '/cases/$caseId/evidence': typeof AuthenticatedCasesCaseIdEvidenceRoute
   '/cases/$caseId/members': typeof AuthenticatedCasesCaseIdMembersRoute
@@ -163,6 +186,9 @@ export interface FileRoutesByTo {
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
+  '/settings': typeof AuthenticatedSettingsRoute
+  '/cases/$caseId/assistant': typeof AuthenticatedCasesCaseIdAssistantRoute
   '/cases/$caseId/audit': typeof AuthenticatedCasesCaseIdAuditRoute
   '/cases/$caseId/evidence': typeof AuthenticatedCasesCaseIdEvidenceRoute
   '/cases/$caseId/members': typeof AuthenticatedCasesCaseIdMembersRoute
@@ -184,7 +210,10 @@ export interface FileRoutesById {
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
+  '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/cases/$caseId': typeof AuthenticatedCasesCaseIdRouteWithChildren
+  '/_authenticated/cases/$caseId/assistant': typeof AuthenticatedCasesCaseIdAssistantRoute
   '/_authenticated/cases/$caseId/audit': typeof AuthenticatedCasesCaseIdAuditRoute
   '/_authenticated/cases/$caseId/evidence': typeof AuthenticatedCasesCaseIdEvidenceRoute
   '/_authenticated/cases/$caseId/members': typeof AuthenticatedCasesCaseIdMembersRoute
@@ -206,7 +235,10 @@ export interface FileRouteTypes {
     | '/invite'
     | '/login'
     | '/dashboard'
+    | '/notifications'
+    | '/settings'
     | '/cases/$caseId'
+    | '/cases/$caseId/assistant'
     | '/cases/$caseId/audit'
     | '/cases/$caseId/evidence'
     | '/cases/$caseId/members'
@@ -226,6 +258,9 @@ export interface FileRouteTypes {
     | '/invite'
     | '/login'
     | '/dashboard'
+    | '/notifications'
+    | '/settings'
+    | '/cases/$caseId/assistant'
     | '/cases/$caseId/audit'
     | '/cases/$caseId/evidence'
     | '/cases/$caseId/members'
@@ -246,7 +281,10 @@ export interface FileRouteTypes {
     | '/invite'
     | '/login'
     | '/_authenticated/dashboard'
+    | '/_authenticated/notifications'
+    | '/_authenticated/settings'
     | '/_authenticated/cases/$caseId'
+    | '/_authenticated/cases/$caseId/assistant'
     | '/_authenticated/cases/$caseId/audit'
     | '/_authenticated/cases/$caseId/evidence'
     | '/_authenticated/cases/$caseId/members'
@@ -306,6 +344,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/notifications': {
+      id: '/_authenticated/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/settings': {
+      id: '/_authenticated/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/cases/$caseId': {
       id: '/_authenticated/cases/$caseId'
       path: '/cases/$caseId'
@@ -318,6 +370,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/cases/$caseId/'
       preLoaderRoute: typeof AuthenticatedCasesCaseIdIndexRouteImport
+      parentRoute: typeof AuthenticatedCasesCaseIdRoute
+    }
+    '/_authenticated/cases/$caseId/assistant': {
+      id: '/_authenticated/cases/$caseId/assistant'
+      path: '/assistant'
+      fullPath: '/cases/$caseId/assistant'
+      preLoaderRoute: typeof AuthenticatedCasesCaseIdAssistantRouteImport
       parentRoute: typeof AuthenticatedCasesCaseIdRoute
     }
     '/_authenticated/cases/$caseId/audit': {
@@ -408,6 +467,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedCasesCaseIdRouteChildren {
+  AuthenticatedCasesCaseIdAssistantRoute: typeof AuthenticatedCasesCaseIdAssistantRoute
   AuthenticatedCasesCaseIdAuditRoute: typeof AuthenticatedCasesCaseIdAuditRoute
   AuthenticatedCasesCaseIdEvidenceRoute: typeof AuthenticatedCasesCaseIdEvidenceRoute
   AuthenticatedCasesCaseIdMembersRoute: typeof AuthenticatedCasesCaseIdMembersRoute
@@ -425,6 +485,8 @@ interface AuthenticatedCasesCaseIdRouteChildren {
 
 const AuthenticatedCasesCaseIdRouteChildren: AuthenticatedCasesCaseIdRouteChildren =
   {
+    AuthenticatedCasesCaseIdAssistantRoute:
+      AuthenticatedCasesCaseIdAssistantRoute,
     AuthenticatedCasesCaseIdAuditRoute: AuthenticatedCasesCaseIdAuditRoute,
     AuthenticatedCasesCaseIdEvidenceRoute:
       AuthenticatedCasesCaseIdEvidenceRoute,
@@ -455,11 +517,15 @@ const AuthenticatedCasesCaseIdRouteWithChildren =
 
 interface AuthenticatedRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
+  AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedCasesCaseIdRoute: typeof AuthenticatedCasesCaseIdRouteWithChildren
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
+  AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedCasesCaseIdRoute: AuthenticatedCasesCaseIdRouteWithChildren,
 }
 

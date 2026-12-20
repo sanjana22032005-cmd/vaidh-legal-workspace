@@ -43,6 +43,9 @@ use the editor.
 - Where the contracts document and the backend source in `docs/specs/BACKEND_REFERENCE_*.md` differ, follow the source and list the difference in `roadmap.md`. Why: the source is what the FastAPI server does.
 - The app never extracts evidence, merges text or decides staleness itself; it shows what the API returns. `lib/mock/merge-engine.ts` and `lib/mock/backend/extractor.ts` are ports of the backend logic for the sample services only.
 - AI1–AI12 are not implemented in the backend: AI UI is a labelled placeholder, never a mock presented as working.
+- Anything without an endpoint in the contracts (notifications, profile and password changes, notification preferences) stays out of `VaidhApi`. Notifications go through `NotificationsSource` in `lib/notifications/`, whose `index.ts` is the only other file allowed to import from `lib/mock`; in real mode the source is `available: false` and the screens say so. Why: a sample-only feature must never look like a backend integration.
+- The audit log is read-only: `AuditApi` has `list` and nothing else. The sample services append to it through `lib/mock/backend/auditLog.ts`; earlier stages' services are wrapped in `lib/mock/backend/audited.ts` rather than edited.
+- Invitation tokens are never stored, logged or put in a second URL; the acceptance page reads the token from `/invite?token=…`, sends it once to I4 and leaves with a replaced address.
 - Build one stage of `docs/specs/VAIDH_FRONTEND_PLAN.md` at a time; `roadmap.md` tracks which are done.
 - PDF.js is loaded only through `lib/pdf/pdfjs.ts` (dynamic import, worker from the installed package), never imported statically. Why: it needs browser globals and the page is server-rendered first.
 - File bytes reach the browser only through `api.sources.content` (S4) with the session cookie; never build a URL to a file.

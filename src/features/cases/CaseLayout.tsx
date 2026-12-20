@@ -45,6 +45,7 @@ const TABS: { tab: CaseTab; label: string; needs: CasePermission }[] = [
   { tab: "reviews", label: "Reviews", needs: "case.read" },
   { tab: "merges", label: "Merge history", needs: "case.read" },
   { tab: "members", label: "Members", needs: "case.read" },
+  { tab: "assistant", label: "AI assistant", needs: "ai.use" },
   { tab: "settings", label: "Settings", needs: "members.manage" },
   { tab: "audit", label: "Audit", needs: "audit.read" },
 ];

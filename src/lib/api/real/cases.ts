@@ -20,4 +20,12 @@ export const realCasesApi: CasesApi = {
     });
     return { data, etag };
   },
+  async update(caseId, body, { ifMatch, ...options }) {
+    const { data, etag } = await http.patch<CaseDetail>(`/cases/${encodeURIComponent(caseId)}`, {
+      body,
+      ...(ifMatch ? { ifMatch } : {}),
+      ...options,
+    });
+    return { data, etag };
+  },
 };

@@ -568,7 +568,8 @@ export interface AuditEvent {
   action: string;
   outcome: string;
   entity_type: string;
-  entity_id: Uuid;
+  /** A soft reference; nullable in the schema (`audit_log.entity_id`). */
+  entity_id: Uuid | null;
   document_id: Uuid | null;
   branch_id: Uuid | null;
   revision_id: Uuid | null;
@@ -659,6 +660,97 @@ export interface CaseDetail {
   membership_version: number;
   my_permissions: CasePermission[];
   updated_at: IsoTimestamp;
+}
+
+/** C4 request: any of the four; `restricted = true` forces `ai_enabled = false`. */
+export interface UpdateCaseRequest {
+  name?: string;
+  status?: CaseStatus;
+  restricted?: boolean;
+  ai_enabled?: boolean;
+}
+
+// ---------- §4.3 Members and invitations ----------
+
+export type MembershipStatus = "active" | "revoked";
+
+/** M1 item. `user.email` is present for partners only. */
+export interface Member {
+  id: Uuid;
+  user: UserRef;
+  role: CaseRole;
+  status: MembershipStatus;
+  membership_version: number;
+  via_invitation: boolean;
+}
+
+/** M2 request: an existing user of the same firm. */
+export interface GrantMemberRequest {
+  user_email: string;
+  role: CaseRole;
+}
+
+/** M3 request: change the role, or reinstate a revoked member. */
+export interface UpdateMemberRequest {
+  role?: CaseRole;
+  status?: "active";
+}
+
+export type InvitationRole = "editor" | "reviewer";
+export type InvitationStatus = "pending" | "accepted" | "expired" | "revoked";
+
+/** I1 request. `expires_in_hours` is 1 to 336 (14 days); the server defaults to 48. */
+export interface CreateInvitationRequest {
+  email: string;
+  case_role: InvitationRole;
+  expires_in_hours?: number;
+}
+
+/** I1 response. The token is returned this once and never again. */
+export interface CreatedInvitation {
+  id: Uuid;
+  invited_email: string;
+  case_role: InvitationRole;
+  expires_at: IsoTimestamp;
+  token: string;
+}
+
+/** I2 item. Tokens are never returned. */
+export interface Invitation {
+  id: Uuid;
+  invited_email: string;
+  case_role: InvitationRole;
+  status: InvitationStatus;
+  expires_at: IsoTimestamp;
+  accepted_at: IsoTimestamp | null;
+  revoked_at: IsoTimestamp | null;
+}
+
+/** I4 request. `new_user` only when the invited person has no account yet. */
+export interface RedeemInvitationRequest {
+  token: string;
+  new_user?: { display_name: string; password: string };
+}
+
+/** I4 response. `csrf_token` is set only when redeeming created a session. */
+export interface RedeemInvitationResponse {
+  case: { id: Uuid; name: string };
+  role: InvitationRole;
+  membership_id: Uuid;
+  csrf_token?: string | null;
+}
+
+// ---------- §4.14 Audit ----------
+
+/** AU1 query. `action` matches by prefix; `from` and `to` are timestamps. */
+export interface AuditQuery extends PageQuery {
+  action?: string;
+  outcome?: string;
+  actor_id?: Uuid;
+  entity_type?: string;
+  entity_id?: Uuid;
+  from?: IsoTimestamp;
+  to?: IsoTimestamp;
 }
 
 // ---------- §4.14 Health ----------

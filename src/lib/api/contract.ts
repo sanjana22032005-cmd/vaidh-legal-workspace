@@ -3,7 +3,7 @@
  * Both implementations (real/ and lib/mock/backend) satisfy this interface, and the
  * rest of the app depends on nothing else.
  *
- * Built so far: A1–A3, C1–C3, H1 (Stage 1); W1, W2, S1–S6 (Stage 2); D1, D2, B1, B3–B8 (Stage 3); D3–D5, X1, B2, RS1, CM1–CM3 (Stage 4); E1–E5 (Stage 5); X2–X4, V1–V9 (Stage 6). Each later stage adds its group here
+ * Built so far: A1–A3, C1–C3, H1 (Stage 1); W1, W2, S1–S6 (Stage 2); D1, D2, B1, B3–B8 (Stage 3); D3–D5, X1, B2, RS1, CM1–CM3 (Stage 4); E1–E5 (Stage 5); X2–X4, V1–V9 (Stage 6). C4, M1–M4, I1–I4, AU1 (Stage 7). Each later stage adds its group here
  * before any screen uses it. No method may exist without an endpoint in the contracts.
  */
 import type {
@@ -55,6 +55,17 @@ import type {
   SaveVersionRequest,
   SaveVersionResponse,
   WorkingCopy,
+  AuditEvent,
+  AuditQuery,
+  CreateInvitationRequest,
+  CreatedInvitation,
+  GrantMemberRequest,
+  Invitation,
+  Member,
+  RedeemInvitationRequest,
+  RedeemInvitationResponse,
+  UpdateCaseRequest,
+  UpdateMemberRequest,
   CaseDetail,
   CaseListQuery,
   CaseSummary,
@@ -113,6 +124,40 @@ export interface CasesApi {
   create(body: CreateCaseRequest, options?: CallOptions): Promise<CreateCaseResponse>;
   /** C3 · GET /cases/{case_id} (case.read) */
   get(caseId: Uuid, options?: CallOptions): Promise<WithEtag<CaseDetail>>;
+  /** C4 · PATCH /cases/{case_id} (members.manage, If-Match: the ETag from C3) */
+  update(caseId: Uuid, body: UpdateCaseRequest, options: CallOptions & { ifMatch: string | null }): Promise<WithEtag<CaseDetail>>;
+}
+
+/** M3 and M4 send `If-Match: "<membership_version>"` (§1.5). */
+export interface MembershipVersionOptions extends CallOptions {
+  membershipVersion: number;
+}
+
+export interface MembersApi {
+  /** M1 · GET /cases/{case_id}/members (case.read) */
+  list(caseId: Uuid, options?: CallOptions): Promise<{ items: Member[] }>;
+  /** M2 · POST /cases/{case_id}/members (members.manage) */
+  grant(caseId: Uuid, body: GrantMemberRequest, options?: CallOptions): Promise<Member>;
+  /** M3 · PATCH /cases/{case_id}/members/{membership_id} (members.manage, If-Match) */
+  update(caseId: Uuid, membershipId: Uuid, body: UpdateMemberRequest, options: MembershipVersionOptions): Promise<Member>;
+  /** M4 · DELETE /cases/{case_id}/members/{membership_id} (members.manage, If-Match) */
+  revoke(caseId: Uuid, membershipId: Uuid, options: MembershipVersionOptions): Promise<void>;
+}
+
+export interface InvitationsApi {
+  /** I1 · POST /cases/{case_id}/invitations (members.manage, Idempotency-Key) */
+  create(caseId: Uuid, body: CreateInvitationRequest, options: IdempotentOptions): Promise<CreatedInvitation>;
+  /** I2 · GET /cases/{case_id}/invitations (members.manage) */
+  list(caseId: Uuid, options?: CallOptions): Promise<{ items: Invitation[] }>;
+  /** I3 · DELETE /cases/{case_id}/invitations/{invitation_id} (members.manage) */
+  revoke(caseId: Uuid, invitationId: Uuid, options?: CallOptions): Promise<void>;
+  /** I4 · POST /invitations/redeem (public; the token is the credential) */
+  redeem(body: RedeemInvitationRequest, options?: CallOptions): Promise<RedeemInvitationResponse>;
+}
+
+export interface AuditApi {
+  /** AU1 · GET /cases/{case_id}/audit (audit.read). Read-only: no write endpoint exists. */
+  list(caseId: Uuid, query?: AuditQuery, options?: CallOptions): Promise<Page<AuditEvent>>;
 }
 
 export interface WorkspaceApi {
@@ -306,6 +351,9 @@ export interface SystemApi {
 export interface VaidhApi {
   auth: AuthApi;
   cases: CasesApi;
+  members: MembersApi;
+  invitations: InvitationsApi;
+  audit: AuditApi;
   workspace: WorkspaceApi;
   sources: SourcesApi;
   documents: DocumentsApi;

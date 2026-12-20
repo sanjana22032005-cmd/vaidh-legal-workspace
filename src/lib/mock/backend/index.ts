@@ -4,7 +4,11 @@
  * against the FastAPI backend. Only lib/api/index.ts imports this.
  */
 import type { VaidhApi } from "@/lib/api/contract";
+import { mockAuditApi } from "./audit";
+import { auditedBranches, auditedComments, auditedDocuments, auditedEvidence, auditedReviews, auditedSources } from "./audited";
 import { mockAuthApi } from "./auth";
+import { mockInvitationsApi } from "./invitations";
+import { mockMembersApi } from "./members";
 import { mockCasesApi } from "./cases";
 import { mockCommentsApi } from "./comments";
 import { mockBranchesApi, mockDocumentsApi } from "./documents";
@@ -18,13 +22,16 @@ import { mockWorkspaceApi } from "./workspace";
 export const mockApi: VaidhApi = {
   auth: mockAuthApi,
   cases: mockCasesApi,
+  members: mockMembersApi,
+  invitations: mockInvitationsApi,
+  audit: mockAuditApi,
   workspace: mockWorkspaceApi,
-  sources: mockSourcesApi,
-  documents: { ...mockDocumentsApi, ...mockVersionsApi },
-  branches: { ...mockBranchesApi, ...mockBranchVersionsApi },
-  comments: mockCommentsApi,
-  evidence: mockEvidenceApi,
-  reviews: mockReviewsApi,
+  sources: auditedSources(mockSourcesApi),
+  documents: auditedDocuments({ ...mockDocumentsApi, ...mockVersionsApi }),
+  branches: auditedBranches({ ...mockBranchesApi, ...mockBranchVersionsApi }),
+  comments: auditedComments(mockCommentsApi),
+  evidence: auditedEvidence(mockEvidenceApi),
+  reviews: auditedReviews(mockReviewsApi),
   system: {
     async health(options) {
       await delay(options?.signal);

@@ -8,6 +8,11 @@ import { notifyUnauthenticated } from "@/lib/api/http";
 import type { Uuid } from "@/lib/api/types";
 import { uuid } from "@/lib/ids";
 import {
+  auditSeeds,
+  invitationSeeds,
+  FIRM_A,
+  type AuditRecord,
+  type InvitationRecord,
   cases as seedCases,
   branchSeeds,
   documentSeeds,
@@ -54,7 +59,12 @@ export interface SourceRecord extends SourceSeed {
 
 export interface MockState {
   firms: readonly FirmRecord[];
-  users: readonly UserRecord[];
+  users: UserRecord[];
+  /** Passwords of accounts created by redeeming an invitation; everyone else uses the sample password. */
+  passwords: Map<Uuid, string>;
+  invitations: InvitationRecord[];
+  /** Append-only. */
+  audit: AuditRecord[];
   cases: CaseRecord[];
   memberships: MembershipRecord[];
   sources: SourceRecord[];
@@ -107,9 +117,14 @@ let state: MockState | null = null;
 let latencyMs = 280;
 
 export function getState(): MockState {
-  state ??= {
+  if (state) return state;
+  const invitations = invitationSeeds(FIRM_A, Date.now());
+  state = {
     firms,
-    users,
+    users: users.map((u) => ({ ...u })),
+    passwords: new Map(),
+    invitations,
+    audit: auditSeeds(invitations),
     cases: seedCases.map((c) => ({ ...c })),
     memberships: seedMemberships.map((m) => ({ ...m })),
     sources: sourceSeeds.map((seed) => ({ ...seed, size_bytes: 0, sha256: "", bytes: null })),
@@ -201,6 +216,12 @@ export function writeSession(userId: Uuid | null): void {
   } catch {
     // storage unavailable
   }
+}
+
+/** The session's user, or null when nobody is signed in (I4 accepts both). */
+export function currentUser(): UserRecord | null {
+  const userId = readSession();
+  return (userId ? getState().users.find((u) => u.id === userId && u.status === "active") : undefined) ?? null;
 }
 
 /** 401 unauthenticated when there is no session, as every authenticated endpoint does. */

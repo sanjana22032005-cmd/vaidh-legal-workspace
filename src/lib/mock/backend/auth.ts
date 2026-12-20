@@ -30,7 +30,7 @@ export const mockAuthApi: AuthApi = {
     const email = body.email.trim().toLowerCase();
     const user = s.users.find((u) => u.email === email && u.status === "active");
     // Identical for an unknown email and a wrong password (§1.8).
-    if (!user || body.password !== MOCK_PASSWORD) {
+    if (!user || body.password !== (s.passwords.get(user.id) ?? MOCK_PASSWORD)) {
       fail(401, "invalid_credentials", "Email or password is incorrect.");
     }
     // Login rotates any earlier session.
