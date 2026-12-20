@@ -317,7 +317,7 @@
 .vaidh-doc > * + * {
   margin-top: 0.85em;
 }
-.vaidh-doc > :not([data-list="numbered"]) {
+.vaidh-doc > :not([data-list="ordered"]) {
   counter-reset: vaidh-li;
 }
 .vaidh-doc h1 {
@@ -358,10 +358,10 @@
 .vaidh-doc p[data-list="bullet"]::before {
   content: "•";
 }
-.vaidh-doc p[data-list="numbered"] {
+.vaidh-doc p[data-list="ordered"] {
   counter-increment: vaidh-li;
 }
-.vaidh-doc p[data-list="numbered"]::before {
+.vaidh-doc p[data-list="ordered"]::before {
   content: counter(vaidh-li) ".";
 }
 .vaidh-doc .is-editor-empty:first-child::before {

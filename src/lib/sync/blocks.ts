@@ -18,7 +18,7 @@ export const NODE_PARAGRAPH = "paragraph";
 export const NODE_HEADING = "heading";
 export const NODE_LIST_ITEM = "listItem";
 export const LIST_BULLET = "bullet";
-export const LIST_NUMBERED = "numbered";
+export const LIST_NUMBERED = "ordered";
 
 /** Adjacent runs with the same formatting are one run; empty runs are dropped. */
 export function normaliseRuns(runs: readonly Run[]): Run[] {
@@ -116,8 +116,10 @@ export function nodeToBlock(node: DocNode): Block {
     return { block_id, type: "heading", level, list: null, lang, runs };
   }
   if (node.type === NODE_LIST_ITEM) {
+    const rawKind = typeof attrs["kind"] === "string" ? attrs["kind"] : LIST_BULLET;
+    const normalizedKind = rawKind === "numbered" || rawKind === "ordered" ? LIST_NUMBERED : LIST_BULLET;
     const list: BlockList = {
-      kind: typeof attrs["kind"] === "string" ? attrs["kind"] : LIST_BULLET,
+      kind: normalizedKind,
       depth: typeof attrs["depth"] === "number" ? attrs["depth"] : 0,
     };
     return { block_id, type: "list_item", level: null, list, lang, runs };

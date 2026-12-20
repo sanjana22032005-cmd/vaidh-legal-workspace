@@ -7,10 +7,12 @@ import {
   api,
   describeError,
   hasCode,
+  isMoveConflictYours,
   type Block,
   type BranchRef,
   type ConflictChoice,
   type EditConflictGroup,
+  type EditConflictYours,
 } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useMutation } from "@/lib/hooks/useMutation";
@@ -31,11 +33,19 @@ function Side({
   onSelect,
 }: {
   label: string;
-  block: Block | null;
+  block: EditConflictYours;
   selected: boolean;
   disabled: boolean;
   onSelect: () => void;
 }) {
+  const isMove = isMoveConflictYours(block);
+  const summary = isMove
+    ? block.after_block_id
+      ? `Move this block after ${block.after_block_id.slice(0, 8)}…`
+      : "Move this block to the start of the document"
+    : block
+      ? blockText(block) || "(empty)"
+      : "Removed";
   return (
     <button
       type="button"
@@ -49,8 +59,13 @@ function Side({
       )}
     >
       <span className="eyebrow">{label}</span>
-      <span className={cn("mt-1 block font-serif text-sm leading-relaxed", !block && "text-muted-foreground italic")}>
-        {block ? blockText(block) || "(empty)" : "Removed"}
+      <span
+        className={cn(
+          "mt-1 block font-serif text-sm leading-relaxed",
+          (!block || isMove) && "text-muted-foreground italic",
+        )}
+      >
+        {summary}
       </span>
     </button>
   );
@@ -85,7 +100,8 @@ function ConflictGroup({
       const picked = choices[conflict.block_id];
       if (picked?.choice === "custom") {
         // The edited text keeps the block's place and kind; it is sent as plain text.
-        const template = conflict.yours ?? conflict.theirs;
+        const yoursBlock = isMoveConflictYours(conflict.yours) ? null : conflict.yours;
+        const template = yoursBlock ?? conflict.theirs;
         const block: Block = {
           block_id: conflict.block_id,
           type: template?.type ?? "paragraph",
@@ -160,7 +176,10 @@ function ConflictGroup({
                   onClick={() =>
                     set(conflict.block_id, {
                       choice: "custom",
-                      text: blockText(conflict.yours ?? conflict.theirs ?? { runs: [] }),
+                      text: blockText(
+                        (isMoveConflictYours(conflict.yours) ? null : conflict.yours) ??
+                          conflict.theirs ?? { runs: [] },
+                      ),
                     })
                   }
                 >

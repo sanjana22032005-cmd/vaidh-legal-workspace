@@ -47,6 +47,10 @@ export interface SyncSnapshot {
   conflicts: OpConflict[];
   /** Unsent edits found in this browser from an earlier session were sent on open. */
   recovered: boolean;
+  /** Active participants pushed by the collaboration WebSocket (ephemeral). */
+  presence: { user_id: string; display_name: string; role: CaseRole; active_block_id: string | null }[];
+  /** Connection mode for live status display. */
+  connection: "connecting" | "connected" | "reconnecting" | "fallback" | "closed";
 }
 
 export interface SyncClientOptions {
@@ -83,6 +87,8 @@ export class SyncClient {
     dirty: false,
     conflicts: [],
     recovered: false,
+    presence: [],
+    connection: "closed",
   };
   private readonly stateListeners = new Set<() => void>();
   private readonly remoteListeners = new Set<(blocks: Block[]) => void>();
@@ -414,5 +420,98 @@ export class SyncClient {
     const a = this.shadow.find((block) => block.block_id === blockId);
     const b = this.local.find((block) => block.block_id === blockId);
     return a !== undefined && b !== undefined && sameBlock(a, b);
+  }
+
+  // ---- WebSocket push handlers (keep unsent local edits intact) ----
+
+  setConnectionState(connection: SyncSnapshot["connection"]): void {
+    const online = connection === "connected" || connection === "fallback" || connection === "connecting";
+    this.patch({ connection, online });
+  }
+
+  setPresence(presence: SyncSnapshot["presence"]): void {
+    this.patch({ presence });
+  }
+
+  applyReady(copy: WorkingCopy, presence: SyncSnapshot["presence"]): void {
+    this.patch({ presence });
+    if (this.snapshot.phase === "ready" && !this.pending && !this.sending) {
+      this.rebase(copy);
+      if (this.hasUnsent() && copy.mode === "edit" && !this.snapshot.stopped) void this.flush();
+    }
+  }
+
+  applyRemoteOps(workingVersion: number): void {
+    if (this.disposed || this.snapshot.phase !== "ready") return;
+    if (workingVersion <= this.version) return;
+    void this.refresh();
+  }
+
+  applyHeadMoved(headRevisionId: string, headVersion: number, savedVersion: number, workingVersion: number): void {
+    const branch = this.snapshot.branch
+      ? {
+          ...this.snapshot.branch,
+          head_revision_id: headRevisionId,
+          head_version: headVersion,
+          saved_version: savedVersion,
+          working_version: workingVersion,
+          dirty: workingVersion > savedVersion,
+        }
+      : null;
+    this.patch({
+      branch,
+      savedVersion,
+      workingVersion: Math.max(this.snapshot.workingVersion, workingVersion),
+      dirty: Math.max(this.snapshot.workingVersion, workingVersion) > savedVersion,
+    });
+  }
+
+  applyWorkingCopyReset(
+    blocks: WorkingBlock[],
+    headRevisionId: string,
+    headVersion: number,
+    workingVersion: number,
+    savedVersion: number,
+  ): void {
+    if (this.disposed || this.snapshot.phase !== "ready") return;
+    const branch = this.snapshot.branch
+      ? {
+          ...this.snapshot.branch,
+          head_revision_id: headRevisionId,
+          head_version: headVersion,
+          working_version: workingVersion,
+          saved_version: savedVersion,
+          dirty: workingVersion > savedVersion,
+        }
+      : this.snapshot.branch;
+    if (!branch) return;
+    this.rebase({
+      branch,
+      blocks,
+      working_version: workingVersion,
+      saved_version: savedVersion,
+      head_revision_id: headRevisionId,
+      mode: this.snapshot.mode,
+      role: this.snapshot.role ?? "reviewer",
+      membership_version: 1,
+    });
+  }
+
+  applyRoleChanged(role: CaseRole, mode: "edit" | "read"): void {
+    const stopped: SyncStop | null =
+      mode === "read" && this.snapshot.mode === "edit" ? "read_only" : this.snapshot.stopped;
+    const notSaved = mode === "read" ? this.hasUnsent() : this.snapshot.notSaved;
+    this.patch({ role, mode: this.snapshot.stopped ? "read" : mode, stopped, notSaved });
+  }
+
+  applyAccessRevoked(): void {
+    // Keep unsent local text visible read-only as "not saved" (do not clear screen).
+    this.options.storage.clear();
+    this.patch({
+      stopped: "access_lost",
+      mode: "read",
+      notSaved: this.hasUnsent(),
+      connection: "closed",
+    });
   }
 }

@@ -1,17 +1,18 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { BranchRef } from "@/lib/api";
+import { API_MODE, type BranchRef } from "@/lib/api";
 import { SyncClient, type SyncSnapshot } from "@/lib/sync/client";
 import { restTransport } from "@/lib/sync/restTransport";
 import { browserSyncStorage, tabClientId } from "@/lib/sync/storage";
+import { wsTransport, type WsSyncTransport } from "@/lib/sync/wsTransport";
 
 /** Architecture §6.3: without the socket, a 2-second poll keeps everyone's changes in view. */
-const POLL_MS = 2000;
+const FALLBACK_POLL_MS = 2000;
 const TYPING_PAUSE_MS = 700;
 
 const noSubscription = () => () => undefined;
 const noSnapshot = () => null;
 
-/** One sync client per open branch, polled while the tab is visible. */
+/** One sync client per open branch: native WebSocket in real mode with automatic REST fallback. */
 export function useBranchSync(
   ref: BranchRef,
   userId: string,
@@ -20,32 +21,71 @@ export function useBranchSync(
   const [client, setClient] = useState<SyncClient | null>(null);
 
   useEffect(() => {
-    // Idle until there is a branch to open.
     if (!branchId) return;
-    const created = new SyncClient({
-      transport: restTransport({ caseId, documentId, branchId }),
+    const branchRef: BranchRef = { caseId, documentId, branchId };
+    let created: SyncClient | null = null;
+    let socketTransport: WsSyncTransport | null = null;
+
+    if (API_MODE === "real") {
+      socketTransport = wsTransport(branchRef, {
+        onConnectionState: (state) => created?.setConnectionState(state),
+        onReady: (copy, presence) => created?.applyReady(copy, presence),
+        onPresence: (users) => created?.setPresence(users),
+        onOpsApplied: (ev) => created?.applyRemoteOps(ev.working_version),
+        onHeadMoved: (ev) =>
+          created?.applyHeadMoved(
+            ev.head_revision_id,
+            ev.head_version,
+            ev.saved_version,
+            ev.working_version,
+          ),
+        onWorkingCopyReset: (ev) =>
+          created?.applyWorkingCopyReset(
+            ev.blocks,
+            ev.head_revision_id,
+            ev.head_version,
+            ev.working_version,
+            ev.saved_version,
+          ),
+        onRoleChanged: (ev) => created?.applyRoleChanged(ev.role, ev.mode),
+        onAccessRevoked: () => created?.applyAccessRevoked(),
+      });
+    }
+
+    created = new SyncClient({
+      transport: socketTransport ?? restTransport(branchRef),
       storage: browserSyncStorage(userId, branchId),
       clientId: tabClientId(),
       debounceMs: TYPING_PAUSE_MS,
     });
     setClient(created);
     void created.start();
+    socketTransport?.start();
+
+    // Poll every 2s whenever WebSocket is unavailable/disconnected (mock mode or fallback).
     const tick = () => {
-      if (document.visibilityState === "visible") void created.refresh();
+      if (document.visibilityState !== "visible") return;
+      if (socketTransport?.isConnected) return;
+      void created?.refresh();
     };
-    const timer = setInterval(tick, POLL_MS);
-    window.addEventListener("online", tick);
+    const timer = setInterval(tick, FALLBACK_POLL_MS);
+    const onOnline = () => {
+      if (socketTransport?.isConnected) socketTransport.sendHello();
+      else void created?.refresh();
+    };
+    const leave = () => void created?.flush();
+
+    window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", tick);
-    // Leaving the page: send what is typed; anything unsent stays in this browser.
-    const leave = () => void created.flush();
     window.addEventListener("pagehide", leave);
     return () => {
       clearInterval(timer);
-      window.removeEventListener("online", tick);
+      window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", tick);
       window.removeEventListener("pagehide", leave);
       setClient(null);
-      void created.flush().finally(() => created.dispose());
+      socketTransport?.dispose();
+      void created?.flush().finally(() => created?.dispose());
     };
   }, [caseId, documentId, branchId, userId]);
 

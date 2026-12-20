@@ -66,8 +66,8 @@ export interface Run {
 }
 
 /**
- * Schema §2.5 gives the shape `{ kind, depth }`. The values of `kind` are not listed;
- * the editor writes "bullet" and "numbered" (the two list kinds D5 exports).
+ * Schema §2.5 gives the shape `{ kind, depth }`.
+ * Backend validation allows "bullet" and "ordered".
  */
 export interface BlockList {
   kind: string;
@@ -797,12 +797,11 @@ interface SearchHitBase {
 }
 
 /**
- * W2 result. The contracts show only a source hit; the identifying fields of a
- * document hit are not specified, so none are typed here.
+ * W2 result for both source files and branch head revisions.
  */
 export type SearchHit =
   | (SearchHitBase & { kind: "source"; source_file_id: Uuid })
-  | (SearchHitBase & { kind: "document" });
+  | (SearchHitBase & { kind: "document"; document_id: Uuid });
 
 // ---------- §4.5 Sources ----------
 
@@ -970,7 +969,7 @@ export interface OpConflict {
   block_id: Uuid;
   reason: string;
   theirs: WorkingBlock | null;
-  yours: Block | null;
+  yours: EditConflictYours;
 }
 
 /** B6 response. */
@@ -986,13 +985,36 @@ export interface OpResult {
 
 export type EditConflictStatus = "conflicted" | "resolved";
 
+/** Move operation payload returned as `yours` on a move edit conflict. */
+export interface MoveConflictYours {
+  action: "move";
+  after_block_id: Uuid | null;
+}
+
+export type EditConflictYours = Block | MoveConflictYours | null;
+
+export function isMoveConflictYours(yours: EditConflictYours): yours is MoveConflictYours {
+  return (
+    yours !== null &&
+    typeof yours === "object" &&
+    "action" in yours &&
+    yours.action === "move"
+  );
+}
+
 /** B7 item: the unresolved conflicts retained from one op. */
 export interface EditConflictGroup {
   op_id: Uuid;
   author: UserRef;
   created_at: IsoTimestamp;
   status: EditConflictStatus;
-  conflicts: { block_id: Uuid; theirs: Block | null; yours: Block | null }[];
+  resolution?: string | null;
+  conflicts: {
+    block_id: Uuid;
+    reason?: string;
+    theirs: Block | null;
+    yours: EditConflictYours;
+  }[];
 }
 
 export type ConflictChoice = "theirs" | "yours" | "custom";

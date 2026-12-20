@@ -18,5 +18,6 @@ export { API_MODE } from "./config";
 export { onUnauthenticated } from "./http";
 export { ApiError, isApiError, hasCode, describeError } from "./errors";
 export type { ApiErrorCode, ErrorCode } from "./errors";
+export { isMoveConflictYours } from "./types";
 export type * from "./contract";
 export type * from "./types";

@@ -59,7 +59,18 @@ function Hit({ caseId, hit }: { caseId: string; hit: SearchHit }) {
       </AppLink>
     );
   }
-  return <div className="group px-4 py-3">{body}</div>;
+  return (
+    <AppLink
+      dest={{
+        to: "document",
+        caseId,
+        docId: hit.document_id,
+      }}
+      className="group block px-4 py-3 transition-colors hover:bg-accent/50"
+    >
+      {body}
+    </AppLink>
+  );
 }
 
 /** W2 · search inside this case only. */

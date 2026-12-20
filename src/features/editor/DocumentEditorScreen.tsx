@@ -236,6 +236,18 @@ function BranchEditor({
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2">
                 <div className="flex flex-wrap items-center gap-1.5" aria-live="polite">
                   <SyncStatus snapshot={snapshot} />
+                  {snapshot.connection === "connected" ? (
+                    <StatusBadge tone="success">Live</StatusBadge>
+                  ) : snapshot.connection === "fallback" ? (
+                    <StatusBadge tone="outline">Polling</StatusBadge>
+                  ) : null}
+                  {snapshot.presence.length > 1 ? (
+                    <span title={snapshot.presence.map((u) => u.display_name).join(", ")}>
+                      <StatusBadge tone="outline">
+                        {snapshot.presence.length} viewing
+                      </StatusBadge>
+                    </span>
+                  ) : null}
                   <StatusBadge tone={snapshot.dirty ? "warning" : "outline"}>
                     {snapshot.dirty ? "Changes since the last saved version" : "Matches the last saved version"}
                   </StatusBadge>
@@ -325,18 +337,41 @@ function BranchEditor({
           <section aria-label="People in this draft">
             <div className="flex items-center justify-between gap-2">
               <h3 className="eyebrow">People in this draft</h3>
-              <StatusBadge tone="outline">Not live yet</StatusBadge>
+              {snapshot.connection === "connected" ? (
+                <StatusBadge tone="success">Live</StatusBadge>
+              ) : (
+                <StatusBadge tone="outline">
+                  {snapshot.connection === "fallback" ? "Polling" : "Connecting"}
+                </StatusBadge>
+              )}
             </div>
             <div className="panel mt-2.5 p-4">
-              <p className="flex items-center gap-2.5 text-sm">
-                <UserAvatar name={me.user.display_name} className="size-7" />
-                <span className="min-w-0 truncate font-medium">{me.user.display_name}</span>
-                <span className="text-xs text-muted-foreground">(you)</span>
-              </p>
-              <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                Changes by other people appear here within a few seconds. Live cursors and the list of people
-                currently in the draft are not available yet, so only you are shown.
-              </p>
+              {snapshot.presence.length > 0 ? (
+                <ul className="space-y-2.5">
+                  {snapshot.presence.map((person, idx) => (
+                    <li key={`${person.user_id}-${idx}`} className="flex items-center gap-2.5 text-sm">
+                      <UserAvatar name={person.display_name} className="size-7" />
+                      <span className="min-w-0 truncate font-medium">{person.display_name}</span>
+                      {person.user_id === me.user.id ? (
+                        <span className="text-xs text-muted-foreground">(you)</span>
+                      ) : (
+                        <span className="ml-auto text-xs text-muted-foreground capitalize">{person.role}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <>
+                  <p className="flex items-center gap-2.5 text-sm">
+                    <UserAvatar name={me.user.display_name} className="size-7" />
+                    <span className="min-w-0 truncate font-medium">{me.user.display_name}</span>
+                    <span className="text-xs text-muted-foreground">(you)</span>
+                  </p>
+                  <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+                    Changes by other people sync automatically every few seconds while live updates reconnect.
+                  </p>
+                </>
+              )}
             </div>
           </section>
         </aside>

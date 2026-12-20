@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api/errors";
-import type { Block, EditOp, WorkingBlock } from "@/lib/api/types";
+import { isMoveConflictYours, type Block, type EditOp, type WorkingBlock } from "@/lib/api/types";
 import { B_CONF, B_LIAB, BR_MAIN, CASE_ACQ, DOC_AGR, MOCK_PASSWORD } from "@/lib/mock/fixtures";
 import { mockApi, resetMockState } from "@/lib/mock/backend";
 import { applyChange, blockText, blocksToDoc, diffBlocks, docToBlocks } from "@/lib/sync/blocks";
@@ -119,7 +119,10 @@ describe("sync client", () => {
 
     const conflicts = b.client.getSnapshot().conflicts;
     expect(conflicts).toHaveLength(1);
-    expect(blockText(conflicts[0]?.yours ?? { runs: [] })).toBe("Cap is INR 3,900,000.");
+    const firstYours = conflicts[0]?.yours ?? null;
+    expect(blockText(!isMoveConflictYours(firstYours) && firstYours ? firstYours : { runs: [] })).toBe(
+      "Cap is INR 3,900,000.",
+    );
     expect(textIn(b.client, B_LIAB)).toBe("Cap is INR 4,250,000.");
     expect(shown.at(-1)).toBe("Cap is INR 4,250,000.");
     expect((await serverText(B_LIAB)).text).toBe("Cap is INR 4,250,000.");
@@ -128,7 +131,12 @@ describe("sync client", () => {
     expect(b.link.state.sent).toHaveLength(1);
     // It is kept on the server for a decision.
     const kept = await mockApi.branches.editConflicts(MAIN);
-    expect(kept.items.some((g) => blockText(g.conflicts[0]?.yours ?? { runs: [] }) === "Cap is INR 3,900,000.")).toBe(true);
+    expect(
+      kept.items.some((g) => {
+        const y = g.conflicts[0]?.yours ?? null;
+        return blockText(!isMoveConflictYours(y) && y ? y : { runs: [] }) === "Cap is INR 3,900,000.";
+      }),
+    ).toBe(true);
   });
 
   it("brings in someone else's change on refresh and keeps what is still being typed", async () => {
@@ -265,7 +273,7 @@ describe("block model", () => {
     const blocks: Block[] = [
       { block_id: "h", type: "heading", level: 2, list: null, lang: null, runs: [{ text: "2. Liability cap", bold: false, italic: false }] },
       { block_id: "p", type: "paragraph", level: null, list: null, lang: "hi", runs: [{ text: "दायित्व ", bold: false, italic: false }, { text: "सीमा", bold: true, italic: true }] },
-      { block_id: "l", type: "list_item", level: null, list: { kind: "numbered", depth: 1 }, lang: null, runs: [{ text: "Item", bold: false, italic: false }] },
+      { block_id: "l", type: "list_item", level: null, list: { kind: "ordered", depth: 1 }, lang: null, runs: [{ text: "Item", bold: false, italic: false }] },
       { block_id: "e", type: "paragraph", level: null, list: null, lang: null, runs: [] },
     ];
     expect(docToBlocks(blocksToDoc(blocks))).toEqual(blocks);

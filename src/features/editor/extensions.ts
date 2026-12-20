@@ -131,9 +131,15 @@ const FlatListItem = Node.create({
     return {
       kind: {
         default: LIST_BULLET,
-        parseHTML: (element) =>
-          element.getAttribute("data-list") ?? (element.parentElement?.tagName === "OL" ? "numbered" : LIST_BULLET),
-        renderHTML: (attrs) => ({ "data-list": attrs["kind"] as string }),
+        parseHTML: (element) => {
+          const attr = element.getAttribute("data-list");
+          if (attr === "ordered" || attr === "numbered") return "ordered";
+          if (attr === "bullet") return LIST_BULLET;
+          return element.parentElement?.tagName === "OL" ? "ordered" : LIST_BULLET;
+        },
+        renderHTML: (attrs) => ({
+          "data-list": attrs["kind"] === "numbered" ? "ordered" : (attrs["kind"] as string),
+        }),
       },
       depth: {
         default: 0,

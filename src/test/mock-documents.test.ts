@@ -16,6 +16,7 @@ import {
   SF_ARA,
 } from "@/lib/mock/fixtures";
 import { mockApi, resetMockState } from "@/lib/mock/backend";
+import { isMoveConflictYours } from "@/lib/api";
 import { blockText } from "@/lib/sync/blocks";
 
 const MAIN = { caseId: CASE_ACQ, documentId: DOC_AGR, branchId: BR_MAIN };
@@ -113,7 +114,8 @@ describe("mock documents and live editing follow the contracts", () => {
     expect(result.applied_version).toBeNull();
     expect(result.applied_block_ids).toEqual([]);
     expect(blockText(result.conflicts[0]?.theirs ?? { runs: [] })).toContain("INR 4,000,000.");
-    expect(blockText(result.conflicts[0]?.yours ?? { runs: [] })).toBe("Cap is INR 3,750,000.");
+    const yours = result.conflicts[0]?.yours ?? null;
+    expect(blockText(!isMoveConflictYours(yours) && yours ? yours : { runs: [] })).toBe("Cap is INR 3,750,000.");
     expect((await textOf(B_LIAB))?.text).toContain("INR 4,000,000.");
     expect((await mockApi.branches.workingCopy(MAIN)).working_version).toBe(3);
 

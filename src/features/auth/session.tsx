@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { clearAllSyncStorage } from "@/lib/sync/storage";
+import { closeAllCollaborationSockets } from "@/lib/sync/wsTransport";
 import { api, hasCode, onUnauthenticated, type LoginRequest, type MeResponse } from "@/lib/api";
 
 export type SessionState =
@@ -63,6 +64,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       onUnauthenticated(() => {
+        closeAllCollaborationSockets();
         generation.current++;
         setState((current) =>
           current.status === "unauthenticated"
@@ -85,7 +87,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       await api.auth.logout();
     } finally {
-      // Unsent draft text kept for offline recovery does not outlive the session.
+      // Close active WebSockets and clear unsent offline draft text on sign-out.
+      closeAllCollaborationSockets();
       clearAllSyncStorage();
       generation.current++;
       setState({ status: "unauthenticated", byUser: true });

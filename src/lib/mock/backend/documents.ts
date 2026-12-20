@@ -5,9 +5,10 @@
  * both versions are kept. Nothing is merged inside a block.
  */
 import type { BranchRef, BranchesApi, DocumentsApi } from "@/lib/api/contract";
-import type {
-  Block,
-  Branch,
+import {
+  isMoveConflictYours,
+  type Block,
+  type Branch,
   Document,
   EditChange,
   EditOp,
@@ -512,8 +513,18 @@ export const mockBranchesApi: Omit<BranchesApi, "create" | "restore"> = {
       }
       const resolution = byBlock.get(conflict.block_id);
       if (!resolution || resolution.choice === "theirs") continue;
-      const wanted = resolution.choice === "custom" ? resolution.block : conflict.yours;
-      if (wanted && current) {
+      const rawWanted = resolution.choice === "custom" ? resolution.block : conflict.yours;
+      const wanted = isMoveConflictYours(rawWanted) ? null : rawWanted;
+      if (isMoveConflictYours(rawWanted)) {
+        if (current) {
+          changes.push({
+            block_id: conflict.block_id,
+            action: "move",
+            base_rev: current.rev,
+            after_block_id: rawWanted.after_block_id,
+          });
+        }
+      } else if (wanted && current) {
         changes.push({ block_id: conflict.block_id, action: "update", base_rev: current.rev, block: stripRev(wanted) });
       } else if (wanted) {
         changes.push({ block_id: conflict.block_id, action: "insert", after_block_id: branch.working_content.at(-1)?.block_id ?? null, base_rev: 0, block: stripRev(wanted) });
