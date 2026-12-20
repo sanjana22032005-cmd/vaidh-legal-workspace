@@ -18,9 +18,9 @@ import { NOTIFICATION_KINDS, type NotificationKind } from "@/lib/notifications";
 function Card({ title, description, badge, children }: { title: string; description?: ReactNode; badge?: ReactNode; children: ReactNode }) {
   const id = `settings-${title.toLowerCase().replace(/\s+/g, "-")}`;
   return (
-    <section aria-labelledby={id} className="rounded-lg border bg-paper p-5 shadow-sheet">
+    <section aria-labelledby={id} className="panel p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={id} className="text-lg font-semibold">
+        <h2 id={id} className="section-title">
           {title}
         </h2>
         {badge}
@@ -80,7 +80,7 @@ export function SettingsScreen() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-6 py-10">
+    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:py-8">
       <PageHeader eyebrow="Your account" title="Settings" description="Your profile, your firm, and how you are signed in." />
 
       <div className="mt-8 space-y-5">

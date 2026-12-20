@@ -64,7 +64,7 @@ export function SubmitReviewDialog({ reviewRef, review, open, onClose, onReload,
     <Dialog open={open} onOpenChange={(next) => (submit.pending || next ? undefined : onClose())}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-2xl">{again ? "Send for review again?" : "Send for review?"}</DialogTitle>
+          <DialogTitle>{again ? "Send for review again?" : "Send for review?"}</DialogTitle>
           <DialogDescription>
             {again
               ? "Tell the reviewer what you changed. The review compares the latest saved versions of both branches."
@@ -119,7 +119,7 @@ export function RequestChangesDialog({ reviewRef, review, open, onClose, onReloa
     <Dialog open={open} onOpenChange={(next) => (send.pending || next ? undefined : onClose())}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-2xl">Request changes</DialogTitle>
+          <DialogTitle>Request changes</DialogTitle>
           <DialogDescription>
             The review goes back to {review.requested_by.display_name}, who can update the draft and send it again. Your reason is shown on the review.
           </DialogDescription>
@@ -213,7 +213,7 @@ export function PartnerApprovalDialog({
     <Dialog open={open} onOpenChange={(next) => (approve.pending || next ? undefined : onClose())}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="text-2xl">Approve this combined text?</DialogTitle>
+          <DialogTitle>Approve this combined text?</DialogTitle>
           <DialogDescription>
             Your approval covers exactly the versions and the combined text below. If either draft is saved again, or a
             conflict decision changes, the approval lapses and the review returns to you.
@@ -291,7 +291,7 @@ export function RevokeApprovalDialog({
     <Dialog open={open} onOpenChange={(next) => (revoke.pending || next ? undefined : onClose())}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-2xl">Withdraw the approval?</DialogTitle>
+          <DialogTitle>Withdraw the approval?</DialogTitle>
           <DialogDescription>
             The review goes back to “in review” and cannot be merged until it is approved again. The withdrawn approval
             stays on record.
@@ -399,7 +399,7 @@ export function MergeConfirmationDialog({
     <Dialog open={open} onOpenChange={(next) => (merge.pending || next ? undefined : onClose())}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="text-2xl">Merge these drafts?</DialogTitle>
+          <DialogTitle>Merge these drafts?</DialogTitle>
           <DialogDescription>
             The approved combined text is saved as a new version of the target branch. The source branch is not changed,
             and no earlier version is altered. Either everything below happens or nothing does.

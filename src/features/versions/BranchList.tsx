@@ -26,7 +26,7 @@ export function BranchList({
   headOf: (branch: Branch) => RevisionSummary | undefined;
   onSelect: (branchId: string | undefined) => void;
 }) {
-  const row = "block w-full rounded-lg border bg-card px-3.5 py-3 text-left shadow-sheet transition-colors hover:border-foreground/30";
+  const row = "block w-full panel px-3.5 py-3 text-left transition-colors hover:border-foreground/30";
   const active = "border-primary ring-1 ring-primary";
   return (
     <ul className="space-y-2" aria-label="Branches">
@@ -35,7 +35,7 @@ export function BranchList({
           type="button"
           aria-pressed={selectedId === undefined}
           onClick={() => onSelect(undefined)}
-          className={cn(row, "py-2.5 text-sm font-medium", selectedId === undefined && active)}
+          className={cn(row, "cursor-pointer py-2.5 text-sm font-medium", selectedId === undefined && active)}
         >
           All branches
           <span className="ml-1.5 font-normal text-muted-foreground">· every saved version</span>
@@ -49,10 +49,10 @@ export function BranchList({
             <button
               type="button"
               aria-pressed={selected}
-              aria-label={`Show the history of ${branch.name}`}
               onClick={() => onSelect(branch.id)}
-              className={cn(row, "pr-24", selected && active)}
+              className={cn(row, "cursor-pointer pr-24", selected && active)}
             >
+              <span className="sr-only">Show the history of </span>
               <span className="flex flex-wrap items-center gap-1.5">
                 <span className="font-mono text-sm font-medium break-all">{branch.name}</span>
                 {branch.is_default ? <StatusBadge tone="primary">Main line</StatusBadge> : null}
@@ -80,10 +80,9 @@ export function BranchList({
             </button>
             <AppLink
               dest={{ to: "document", caseId, docId, branch: branch.id }}
-              aria-label={`Open ${branch.name} in the editor`}
               className="absolute top-3 right-3 inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline"
             >
-              Open draft <ArrowUpRight className="size-3.5" aria-hidden />
+              Open draft<span className="sr-only"> on {branch.name}</span> <ArrowUpRight className="size-3.5" aria-hidden />
             </AppLink>
           </li>
         );

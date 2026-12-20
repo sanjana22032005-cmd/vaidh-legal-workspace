@@ -184,7 +184,7 @@ function HistoryBody({
         </section>
       </div>
 
-      <div ref={panelRef} className="min-w-0 scroll-mt-4">
+      <div ref={panelRef} className="min-w-0 scroll-mt-16">
         {selection.rev ? (
           <RevisionPanel
             caseId={caseId}
@@ -269,7 +269,7 @@ export function HistoryScreen({
 
   if (document.status === "loading") {
     return (
-      <div role="status" aria-label="Loading version history" className="mx-auto w-full max-w-7xl space-y-4 px-6 py-8">
+      <div role="status" aria-label="Loading version history" className="mx-auto w-full max-w-[88rem] space-y-4 px-4 py-6 sm:px-6 lg:py-8">
         <Skeleton className="h-4 w-24" />
         <Skeleton className="h-8 w-80 max-w-full" />
         <Skeleton className="h-[24rem] w-full" />
@@ -282,7 +282,7 @@ export function HistoryScreen({
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-8">
+    <div className="mx-auto w-full max-w-[88rem] px-4 py-6 sm:px-6 lg:py-8">
       <AppLink
         dest={{ to: "document", caseId, docId, ...(selection.branch ? { branch: selection.branch } : {}) }}
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
@@ -291,8 +291,8 @@ export function HistoryScreen({
       </AppLink>
       <header className="mt-4">
         <p className="eyebrow">Version history</p>
-        <h2 className="mt-1 text-2xl font-semibold break-words">{document.data.document.title}</h2>
-        <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
+        <h2 className="mt-1 page-title break-words">{document.data.document.title}</h2>
+        <p className="lede mt-1">
           Every saved version of this draft. A version never changes once it is saved; restoring one adds a new version
           rather than rewriting the past.
         </p>

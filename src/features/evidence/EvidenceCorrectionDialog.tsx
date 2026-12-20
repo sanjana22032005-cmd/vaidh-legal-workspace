@@ -115,7 +115,7 @@ export function EvidenceCorrectionDialog({
     <Dialog open={open} onOpenChange={(next) => (save.pending ? undefined : next ? onOpenChange(true) : close())}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="text-2xl">{entry ? "Correct this value" : "Add a value"}</DialogTitle>
+          <DialogTitle>{entry ? "Correct this value" : "Add a value"}</DialogTitle>
           <DialogDescription>
             {entry
               ? "Your correction is recorded as a new entry with your name. The original stays on record with its source and is never changed."

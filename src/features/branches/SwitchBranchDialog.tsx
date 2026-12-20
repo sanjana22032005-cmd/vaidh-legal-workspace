@@ -62,7 +62,7 @@ export function SwitchBranchDialog({
     <Dialog open={open} onOpenChange={(next) => (!next && !busy ? onStay() : undefined)}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-2xl">Changes not in a saved version</DialogTitle>
+          <DialogTitle>Changes not in a saved version</DialogTitle>
           <DialogDescription>
             <span className="font-mono text-xs">{fromName}</span> has changes since its last saved version. They stay on
             this branch and will be here when you come back, but they are not recorded in the version history until a

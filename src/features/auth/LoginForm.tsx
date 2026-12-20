@@ -1,6 +1,7 @@
 import { AlertCircle, Loader2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/forms/PasswordInput";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { describeError, isApiError, mockSignInHints } from "@/lib/api";
@@ -8,6 +9,7 @@ import { useMutation } from "@/lib/hooks/useMutation";
 import { firmRoleLabel } from "@/lib/format";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 import { useSession } from "./session";
+import { looksLikeEmail } from "./validation";
 
 function loginErrorText(error: unknown): string {
   if (isApiError(error) && error.code === "rate_limited" && error.retryAfter) {
@@ -28,13 +30,22 @@ export function LoginForm({ onSignedIn }: { onSignedIn: () => void }) {
     onSignedIn();
   });
 
-  const emailMissing = touched && email.trim() === "";
+  const [capsLock, setCapsLock] = useState(false);
+  const emailProblem = !touched
+    ? null
+    : email.trim() === ""
+      ? "Enter your email address."
+      : looksLikeEmail(email)
+        ? null
+        : "Enter a complete email address, such as name@firm.example.";
+  const emailMissing = emailProblem !== null;
   const passwordMissing = touched && password === "";
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     setTouched(true);
-    if (email.trim() === "" || password === "") return;
+    // Stop here on anything the server would refuse anyway; the request is never sent twice at once.
+    if (submit.pending || !looksLikeEmail(email) || password === "") return;
     void submit.mutate({ email: email.trim(), password });
   }
 
@@ -61,27 +72,38 @@ export function LoginForm({ onSignedIn }: { onSignedIn: () => void }) {
             onChange={(e) => setEmail(e.target.value)}
             aria-invalid={emailMissing}
             aria-describedby={emailMissing ? "email-error" : undefined}
-            className="h-11 bg-paper"
+            inputMode="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            disabled={submit.pending}
+            className="h-11"
           />
-          {emailMissing ? (
+          {emailProblem ? (
             <p id="email-error" className="text-xs text-destructive">
-              Enter your email address.
+              {emailProblem}
             </p>
           ) : null}
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="password">Password</Label>
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            onKeyUp={(e) => setCapsLock(e.getModifierState("CapsLock"))}
+            onBlur={() => setCapsLock(false)}
             aria-invalid={passwordMissing}
-            aria-describedby={passwordMissing ? "password-error" : undefined}
-            className="h-11 bg-paper"
+            aria-describedby={passwordMissing ? "password-error" : capsLock ? "password-caps" : undefined}
+            disabled={submit.pending}
+            className="h-11"
           />
+          {capsLock && !passwordMissing ? (
+            <p id="password-caps" className="text-xs text-warning">
+              Caps Lock is on.
+            </p>
+          ) : null}
           {passwordMissing ? (
             <p id="password-error" className="text-xs text-destructive">
               Enter your password.
@@ -89,7 +111,7 @@ export function LoginForm({ onSignedIn }: { onSignedIn: () => void }) {
           ) : null}
         </div>
 
-        <Button type="submit" className="h-11 w-full" disabled={submit.pending}>
+        <Button type="submit" className="h-11 w-full" disabled={submit.pending} aria-busy={submit.pending}>
           {submit.pending ? (
             <>
               <Loader2 className="animate-spin" aria-hidden /> Signing in…
@@ -109,7 +131,7 @@ export function LoginForm({ onSignedIn }: { onSignedIn: () => void }) {
       <GoogleSignInButton onSignedIn={onSignedIn} disabled={submit.pending} />
 
       {hints ? (
-        <section aria-labelledby="demo-accounts" className="mt-10 rounded-lg border bg-paper p-4">
+        <section aria-labelledby="demo-accounts" className="mt-8 rounded-lg border border-dashed border-input bg-paper/70 p-4">
           <h2 id="demo-accounts" className="eyebrow">
             Sample accounts
           </h2>
@@ -127,7 +149,7 @@ export function LoginForm({ onSignedIn }: { onSignedIn: () => void }) {
                     setPassword(hints.password);
                     submit.reset();
                   }}
-                  className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-sm px-1 py-2 text-left text-sm hover:bg-accent"
+                  className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-sm px-1.5 py-2 text-left text-sm transition-colors hover:bg-accent/70"
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{account.displayName}</span>

@@ -1,3 +1,4 @@
+import { SegmentedControl } from "@/components/data/SegmentedControl";
 import { MailPlus, UserPlus, UserX, Users } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -13,7 +14,6 @@ import { api, type CaseRole, type Invitation, type InvitationStatus, type Member
 import { caseRoleLabel, formatDateTime } from "@/lib/format";
 import { useAsync } from "@/lib/hooks/useAsync";
 import { useMutation } from "@/lib/hooks/useMutation";
-import { cn } from "@/lib/utils";
 import { AddMemberDialog } from "./AddMemberDialog";
 import { InviteDialog } from "./InviteDialog";
 import {
@@ -45,8 +45,8 @@ function Section({ title, description, actions, children }: { title: string; des
     <section className="mt-10 first:mt-0">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold">{title}</h2>
-          {description ? <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted-foreground">{description}</p> : null}
+          <h2 className="page-title">{title}</h2>
+          {description ? <p className="lede mt-1">{description}</p> : null}
         </div>
         {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
       </div>
@@ -74,7 +74,7 @@ function MemberRow({
 }) {
   const revoked = member.status === "revoked";
   return (
-    <li className="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+    <li className="grid gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
       <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
         <UserAvatar name={member.user.display_name} {...(revoked ? { className: "bg-muted text-muted-foreground" } : {})} />
         <div className="min-w-0">
@@ -201,7 +201,7 @@ export function MembersScreen({
   const confirm = pending ? confirmText(pending, detail.name) : null;
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-6 py-10">
+    <div className="mx-auto w-full max-w-[88rem] px-4 py-6 sm:px-6 lg:py-8 [&>*]:max-w-5xl">
       <Section
         title="Members"
         description={
@@ -223,7 +223,7 @@ export function MembersScreen({
         }
       >
         {problem?.where === "members" ? <InlineNotice className="mb-4">{problem.text}</InlineNotice> : null}
-        <div className="overflow-hidden rounded-lg border bg-paper shadow-sheet">
+        <div className="overflow-hidden panel">
           {!split ? (
             members.status === "error" ? (
               <ErrorState error={members.error} onRetry={members.refetch} title="The members could not be loaded" />
@@ -255,7 +255,7 @@ export function MembersScreen({
 
       {split && split.revoked.length > 0 ? (
         <Section title="Former members" description="People whose access was removed. They are kept on record; nothing they wrote is deleted.">
-          <div className="overflow-hidden rounded-lg border bg-paper shadow-sheet">
+          <div className="overflow-hidden panel">
             <ul className="divide-y" aria-label="Former members">
               {split.revoked.map((member) => (
                 <MemberRow
@@ -286,28 +286,18 @@ export function MembersScreen({
         >
           {problem?.where === "invitations" ? <InlineNotice className="mb-4">{problem.text}</InlineNotice> : null}
           {counts ? (
-            <div role="group" aria-label="Invitation status" className="mb-4 flex flex-wrap gap-1.5">
-              {([undefined, ...INVITATION_STATUSES] as const).map((status) => {
-                const active = invitationStatus === status;
-                const count = status ? counts[status] : (invitationItems?.length ?? 0);
-                return (
-                  <button
-                    key={status ?? "all"}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onInvitationStatusChange(status)}
-                    className={cn(
-                      "rounded-full border px-3 py-1 text-sm transition-colors",
-                      active ? "border-primary bg-primary text-primary-foreground" : "bg-paper text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {status ? INVITATION_STATUS_LABEL[status] : "All"} ({count})
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedControl
+              label="Invitation status"
+              className="mb-4"
+              value={invitationStatus ?? "all"}
+              onChange={(next) => onInvitationStatusChange(next === "all" ? undefined : next)}
+              options={[
+                { value: "all" as const, label: "All", count: invitationItems?.length ?? 0 },
+                ...INVITATION_STATUSES.map((status) => ({ value: status, label: INVITATION_STATUS_LABEL[status], count: counts[status] })),
+              ]}
+            />
           ) : null}
-          <div className="overflow-hidden rounded-lg border bg-paper shadow-sheet">
+          <div className="overflow-hidden panel">
             {!invitationItems ? (
               invitations.status === "error" ? (
                 <ErrorState error={invitations.error} onRetry={invitations.refetch} title="The invitations could not be loaded" />
@@ -326,7 +316,7 @@ export function MembersScreen({
             ) : (
               <ul className="divide-y" aria-label="Invitations">
                 {shownInvitations.map((invitation) => (
-                  <li key={invitation.id} className="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                  <li key={invitation.id} className="grid gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                     <div className="min-w-0">
                       <p className="truncate font-medium">{invitation.invited_email}</p>
                       <p className="mt-0.5 text-sm text-muted-foreground">

@@ -88,7 +88,7 @@ export function CreateBranchDialog({
     <Dialog open={open} onOpenChange={(next) => (create.pending ? undefined : onOpenChange(next))}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-2xl">New branch</DialogTitle>
+          <DialogTitle>New branch</DialogTitle>
           <DialogDescription>
             A branch is a separate line of the draft. Work on it does not change the branch it started from until a
             partner approves a merge.

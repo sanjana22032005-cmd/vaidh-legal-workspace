@@ -23,7 +23,7 @@ export function MergeHistoryScreen() {
 
   if (loaded.status === "loading") {
     return (
-      <div role="status" aria-label="Loading merge history" className="mx-auto w-full max-w-7xl space-y-5 px-6 py-8">
+      <div role="status" aria-label="Loading merge history" className="mx-auto w-full max-w-[88rem] space-y-5 px-4 py-6 sm:px-6 lg:py-8">
         <Skeleton className="h-8 w-56" />
         <ListSkeleton rows={3} />
       </div>
@@ -39,10 +39,10 @@ export function MergeHistoryScreen() {
     .sort((a, b) => (b.review.merged_at ?? "").localeCompare(a.review.merged_at ?? ""));
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-8">
+    <div className="mx-auto w-full max-w-[88rem] px-4 py-6 sm:px-6 lg:py-8">
       <header>
-        <h2 className="text-2xl font-semibold">Merge history</h2>
-        <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
+        <h2 className="page-title">Merge history</h2>
+        <p className="lede mt-1">
           Every completed merge in this case: which branch went into which, on whose approval, and the version it
           produced. These are records and cannot be changed.
         </p>
@@ -67,7 +67,7 @@ export function MergeHistoryScreen() {
               const used = approvals.find((approval) => approval.status === "consumed") ?? null;
               const name = (revisionId: string) => loaded.data.versionName(document.id, revisionId);
               return (
-                <li key={review.id} className="rounded-lg border bg-paper p-4 shadow-sheet sm:p-5">
+                <li key={review.id} className="panel p-4 sm:p-5">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
                       <p className="truncate text-sm text-muted-foreground">{document.title}</p>

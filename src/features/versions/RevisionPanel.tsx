@@ -84,7 +84,7 @@ export function RevisionPanel({
   const current = revision.data;
   return (
     <article aria-label={versionName(current)}>
-      <header className="rounded-lg border bg-card p-5 shadow-sheet">
+      <header className="panel p-5">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-serif text-2xl font-semibold">{versionName(current)}</h3>
           <StatusBadge tone={current.kind === "merge" ? "primary" : current.kind === "restore" ? "info" : "neutral"}>

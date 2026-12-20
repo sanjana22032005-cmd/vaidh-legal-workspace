@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
 import { CaseStatusBadge, RestrictedBadge, RoleBadge } from "@/components/data/badges";
 import { ErrorState, NotFoundScreen, PermissionNotice } from "@/components/feedback/states";
 import { AppLink, useCurrentPath } from "@/components/nav/AppLink";
@@ -58,14 +58,28 @@ const TABS: { tab: CaseTab; label: string; needs: CasePermission }[] = [
 export function CaseLayout({ caseId, children }: { caseId: string; children: ReactNode }) {
   const loaded = useAsync((signal) => api.cases.get(caseId, { signal }), [caseId]);
   const path = useCurrentPath();
+  const tabsRef = useRef<HTMLElement>(null);
+  const ready = loaded.status === "success";
+
+  // On a narrow screen the tabs scroll sideways: keep the current one in view.
+  useEffect(() => {
+    if (!ready) return;
+    const current = tabsRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    const strip = tabsRef.current;
+    if (!current || !strip) return;
+    const left = current.offsetLeft - strip.offsetLeft;
+    if (left < strip.scrollLeft || left + current.offsetWidth > strip.scrollLeft + strip.clientWidth) {
+      strip.scrollLeft = Math.max(0, left - 24);
+    }
+  }, [path, ready]);
 
   if (loaded.status === "loading") {
     return (
-      <div role="status" aria-label="Loading case" className="border-b bg-paper px-6 pt-8 pb-5">
-        <div className="mx-auto max-w-6xl space-y-3">
-          <Skeleton className="h-3.5 w-28" />
-          <Skeleton className="h-9 w-80 max-w-full" />
+      <div role="status" aria-label="Loading case" className="border-b bg-paper px-4 pt-4 pb-4 sm:px-6">
+        <div className="mx-auto max-w-[88rem] space-y-2.5">
+          <Skeleton className="h-6 w-72 max-w-full" />
           <Skeleton className="h-4 w-64 max-w-full" />
+          <Skeleton className="h-6 w-96 max-w-full" />
         </div>
       </div>
     );
@@ -82,21 +96,28 @@ export function CaseLayout({ caseId, children }: { caseId: string; children: Rea
   return (
     <CaseContext.Provider value={{ detail, etag, refetch: loaded.refetch }}>
       <div className="border-b bg-paper">
-        <div className="mx-auto max-w-6xl px-6 pt-8">
-          <p className="font-mono text-xs text-muted-foreground">{detail.external_ref}</p>
-          <div className="mt-1.5 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div className="mx-auto max-w-[88rem] px-4 pt-4 sm:px-6">
+          <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <div className="min-w-0">
-              <h1 className="truncate text-3xl font-semibold">{detail.name}</h1>
-              <p className="mt-1 truncate text-sm text-muted-foreground">{detail.client_name}</p>
+              <h1 className="truncate text-xl leading-tight font-semibold">{detail.name}</h1>
+              <p className="mt-0.5 flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+                <span className="shrink-0 font-mono text-xs">{detail.external_ref}</span>
+                <span aria-hidden className="text-border">|</span>
+                <span className="truncate">{detail.client_name}</span>
+              </p>
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2 md:pt-1.5">
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
               {detail.restricted ? <RestrictedBadge /> : null}
               <CaseStatusBadge status={detail.status} />
-              <RoleBadge role={detail.my_role} />
+              <RoleBadge role={detail.my_role} label="Your role" />
             </div>
           </div>
 
-          <nav aria-label="Case sections" className="mt-6 -mb-px flex gap-1 overflow-x-auto">
+          <nav
+            ref={tabsRef}
+            aria-label="Case sections"
+            className="relative -mx-4 mt-3 -mb-px flex gap-0.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0"
+          >
             {tabs.map(({ tab, label }) => {
               const dest = { to: "case", caseId: detail.id, tab } as const;
               // Source files and drafts are opened from the workspace, so they sit under its tab;
@@ -115,7 +136,7 @@ export function CaseLayout({ caseId, children }: { caseId: string; children: Rea
                   dest={dest}
                   {...(active ? { "aria-current": "page" as const } : {})}
                   className={cn(
-                    "border-b-2 px-3 py-2.5 text-sm whitespace-nowrap transition-colors",
+                    "rounded-t-sm border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors",
                     active
                       ? "border-primary font-medium text-foreground"
                       : "border-transparent text-muted-foreground hover:border-border hover:text-foreground",

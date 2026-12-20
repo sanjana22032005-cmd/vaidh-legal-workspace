@@ -83,7 +83,7 @@ export function BlockTextView({
   }
 
   return (
-    <ol className="rounded-lg border bg-paper px-4 py-8 shadow-sheet sm:px-8">
+    <ol className="panel px-4 py-8 sm:px-8">
       {blocks.data.map((block, index) => {
         const previous = blocks.data[index - 1];
         const newPage = block.page !== null && block.page !== previous?.page;

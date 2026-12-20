@@ -144,7 +144,7 @@ export function ConflictResolutionPanel({
   const both = [conflict.left, conflict.right].flatMap((block) => (block ? [blockText(block)] : []));
 
   return (
-    <section aria-label={`Conflict ${position} of ${total}`} className="rounded-lg border bg-paper p-4 shadow-sheet sm:p-5">
+    <section aria-label={`Conflict ${position} of ${total}`} className="panel p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">

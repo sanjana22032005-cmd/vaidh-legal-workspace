@@ -59,8 +59,8 @@ function errorText(error: unknown): string {
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-lg border bg-paper p-5 shadow-sheet">
-      <h2 className="text-lg font-semibold">{title}</h2>
+    <section className="panel p-5">
+      <h2 className="section-title">{title}</h2>
       <div className="mt-3">{children}</div>
     </section>
   );
@@ -111,8 +111,8 @@ export function CaseSettingsScreen() {
   const confirmCopy = confirm ? confirmText(confirm, detail.name) : null;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-6 py-10">
-      <h2 className="text-xl font-semibold">Case settings</h2>
+    <div className="mx-auto w-full max-w-[88rem] px-4 py-6 sm:px-6 lg:py-8 [&>*]:max-w-3xl">
+      <h2 className="page-title">Case settings</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Last changed {formatDateTime(detail.updated_at)}. Reference <span className="font-mono">{detail.external_ref}</span> and the client name cannot be changed here.
       </p>

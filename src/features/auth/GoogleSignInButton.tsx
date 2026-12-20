@@ -81,7 +81,7 @@ export function GoogleSignInButton({
         disabled={disabled || busy}
         aria-describedby="google-sign-in-note"
         className={cn(
-          "flex h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-md border border-google-border bg-google px-3 font-google text-sm leading-5 font-medium text-google-foreground transition-shadow hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-60",
+          "flex h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-md border border-google-border bg-google px-3 font-google text-sm leading-5 font-medium text-google-foreground transition-colors hover:bg-secondary/60 disabled:cursor-not-allowed disabled:opacity-60",
         )}
       >
         {busy ? <Loader2 className="size-[18px] animate-spin" aria-hidden /> : <GoogleLogo />}
@@ -111,7 +111,10 @@ export function GoogleSignInButton({
             {notice.text}
           </p>
         ) : !GOOGLE_SIGN_IN_CONFIGURED ? (
-          <p className="text-center text-xs text-muted-foreground">Not yet configured</p>
+          <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
+            <span className="rounded-[5px] border border-dashed border-input px-1.5 py-0.5 font-medium">Not yet configured</span>
+            Use your email and password for now.
+          </p>
         ) : null}
       </div>
     </div>

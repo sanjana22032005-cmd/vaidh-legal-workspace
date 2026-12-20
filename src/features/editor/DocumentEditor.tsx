@@ -121,7 +121,7 @@ function Toolbar({ editor }: { editor: Editor }) {
     <div
       role="toolbar"
       aria-label="Formatting"
-      className="sticky top-0 z-10 flex flex-wrap items-center gap-0.5 border-b bg-card/95 px-3 py-1.5 backdrop-blur-sm"
+      className="flex flex-wrap items-center gap-0.5 px-2.5 py-1.5"
     >
       <ToolButton label="Body text" active={state.paragraph} onClick={() => editor.chain().focus().setNode(NODE_PARAGRAPH).run()}>
         Text
@@ -129,7 +129,7 @@ function Toolbar({ editor }: { editor: Editor }) {
       {([1, 2, 3] as const).map((level) => (
         <ToolButton
           key={level}
-          label={`Heading ${level}`}
+          label={`H${level}: heading ${level}`}
           active={[state.h1, state.h2, state.h3][level - 1] ?? false}
           onClick={() => editor.chain().focus().setNode(NODE_HEADING, { level }).run()}
         >
@@ -176,8 +176,10 @@ export const DocumentEditor = forwardRef<
     /** Called when the reader clicks in a paragraph or selects a passage. */
     onAnchorChange?: (anchor: BlockAnchor) => void;
     label?: string;
+    /** Shown above the text and kept in view while the draft scrolls (save state, actions). */
+    header?: ReactNode;
   }
->(function DocumentEditor({ initialBlocks, editable, onChange, commentMarks, onAnchorChange, label = "Draft text" }, ref) {
+>(function DocumentEditor({ initialBlocks, editable, onChange, commentMarks, onAnchorChange, label = "Draft text", header }, ref) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const onAnchorRef = useRef(onAnchorChange);
@@ -194,7 +196,7 @@ export const DocumentEditor = forwardRef<
       immediatelyRender: false,
       editorProps: {
         attributes: {
-          class: "vaidh-doc min-h-[60vh] px-6 py-10 sm:px-14 sm:py-14",
+          class: "vaidh-doc min-h-[60vh] px-5 py-8 sm:px-12 sm:py-12",
           role: "textbox",
           "aria-multiline": "true",
           "aria-label": label,
@@ -253,8 +255,13 @@ export const DocumentEditor = forwardRef<
   );
 
   return (
-    <div className="overflow-clip rounded-lg border bg-paper shadow-sheet">
-      {editor && editable ? <Toolbar editor={editor} /> : null}
+    <div className="panel overflow-clip">
+      {header || (editor && editable) ? (
+        <div className="top-12 z-10 divide-y border-b bg-card sm:sticky">
+          {header}
+          {editor && editable ? <Toolbar editor={editor} /> : null}
+        </div>
+      ) : null}
       <EditorContent editor={editor} />
     </div>
   );

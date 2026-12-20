@@ -53,13 +53,13 @@ function Hit({ caseId, hit }: { caseId: string; hit: SearchHit }) {
           view: "text",
           ...(hit.block_ordinal !== null ? { block: hit.block_ordinal } : {}),
         }}
-        className="group block px-5 py-4 transition-colors hover:bg-accent/50"
+        className="group block px-4 py-3 transition-colors hover:bg-accent/50"
       >
         {body}
       </AppLink>
     );
   }
-  return <div className="group px-5 py-4">{body}</div>;
+  return <div className="group px-4 py-3">{body}</div>;
 }
 
 /** W2 · search inside this case only. */

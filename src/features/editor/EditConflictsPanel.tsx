@@ -119,7 +119,7 @@ function ConflictGroup({
   const who = mine ? "Your" : `${group.author.display_name}'s`;
 
   return (
-    <li className="rounded-lg border bg-card p-4 shadow-sheet">
+    <li className="panel p-4">
       <p className="text-sm">
         <span className="font-medium">{who} edit</span> could not be applied because the text had already changed.
       </p>
@@ -250,7 +250,7 @@ export function EditConflictsPanel({
   if (groups.length === 0) return null;
 
   return (
-    <section aria-label="Edit conflicts" id="edit-conflicts">
+    <section aria-label="Edit conflicts" id="edit-conflicts" className="scroll-mt-16">
       <h3 className="eyebrow flex items-baseline gap-2">
         Edit conflicts <span className="font-normal tabular-nums">{groups.length}</span>
       </h3>

@@ -82,7 +82,7 @@ export function CreateCaseDialog({
     <Dialog open={open} onOpenChange={(next) => (create.pending ? undefined : onOpenChange(next))}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-2xl">New case</DialogTitle>
+          <DialogTitle>New case</DialogTitle>
           <DialogDescription>
             You will be the first partner on this case. Other people join only when you add or
             invite them.

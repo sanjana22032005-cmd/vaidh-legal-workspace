@@ -77,7 +77,7 @@ export function CreateDraftDialog({
     <Dialog open={open} onOpenChange={(next) => (create.pending ? undefined : onOpenChange(next))}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-2xl">New draft</DialogTitle>
+          <DialogTitle>New draft</DialogTitle>
           <DialogDescription>
             A draft is a document the team can edit. Starting from a source file copies its text; the file itself is
             not changed.

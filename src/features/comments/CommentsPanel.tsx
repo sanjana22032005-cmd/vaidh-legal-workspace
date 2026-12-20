@@ -109,7 +109,7 @@ function Thread({
       data-thread-id={root.id}
       aria-current={selected ? "true" : undefined}
       className={cn(
-        "rounded-lg border bg-card shadow-sheet transition-colors",
+        "panel transition-colors",
         selected && "border-brass ring-1 ring-brass",
         resolved && !selected && "opacity-80",
       )}

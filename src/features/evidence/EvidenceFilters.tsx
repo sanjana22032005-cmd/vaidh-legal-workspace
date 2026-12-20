@@ -1,11 +1,10 @@
+import { FilterSelect } from "@/components/forms/FilterSelect";
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FIELD_KEYS, fieldLabel, type ApprovalFilter, type EvidenceFilters as Filters, type EvidenceStatusFilter } from "./model";
 
-const ALL = "all";
 
 const STATUS_OPTIONS: { value: EvidenceStatusFilter; label: string }[] = [
   { value: "current", label: "Current entries" },
@@ -19,43 +18,6 @@ const APPROVAL_OPTIONS: { value: ApprovalFilter; label: string }[] = [
   { value: "approved", label: "Approved" },
   { value: "pending", label: "Awaiting approval" },
 ];
-
-function Pick({
-  id,
-  label,
-  value,
-  onChange,
-  options,
-  allLabel,
-}: {
-  id: string;
-  label: string;
-  value: string | undefined;
-  onChange: (value: string | undefined) => void;
-  options: { value: string; label: string }[];
-  allLabel: string;
-}) {
-  return (
-    <div className="min-w-0 space-y-1.5">
-      <Label htmlFor={id} className="text-xs text-muted-foreground">
-        {label}
-      </Label>
-      <Select value={value ?? ALL} onValueChange={(next) => onChange(next === ALL ? undefined : next)}>
-        <SelectTrigger id={id} className="w-full bg-paper">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{allLabel}</SelectItem>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
 
 /** Search and filters for the evidence table. Everything filters what E1 returned; nothing is refetched. */
 export function EvidenceFilters({
@@ -78,7 +40,7 @@ export function EvidenceFilters({
   const active = Object.keys(filters).length > 0;
 
   return (
-    <section aria-label="Filter evidence" className="rounded-lg border bg-paper p-4 shadow-sheet">
+    <section aria-label="Filter evidence" className="panel p-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="evidence-search" className="text-xs text-muted-foreground">
@@ -96,7 +58,7 @@ export function EvidenceFilters({
             />
           </div>
         </div>
-        <Pick
+        <FilterSelect
           id="evidence-field"
           label="Field"
           value={filters.field}
@@ -104,7 +66,7 @@ export function EvidenceFilters({
           allLabel="All fields"
           options={FIELD_KEYS.map((key) => ({ value: key, label: fieldLabel(key) }))}
         />
-        <Pick
+        <FilterSelect
           id="evidence-status"
           label="Status"
           value={filters.status}
@@ -112,7 +74,7 @@ export function EvidenceFilters({
           allLabel="Any status"
           options={STATUS_OPTIONS}
         />
-        <Pick
+        <FilterSelect
           id="evidence-approval"
           label="Approval"
           value={filters.approval}
@@ -120,7 +82,7 @@ export function EvidenceFilters({
           allLabel="Any approval state"
           options={APPROVAL_OPTIONS}
         />
-        <Pick
+        <FilterSelect
           id="evidence-source"
           label="Source file"
           value={filters.source}
@@ -128,7 +90,7 @@ export function EvidenceFilters({
           allLabel="All files"
           options={[...sources, { value: "none", label: "No file (corrections)" }]}
         />
-        <Pick
+        <FilterSelect
           id="evidence-by"
           label="Added or approved by"
           value={filters.by}

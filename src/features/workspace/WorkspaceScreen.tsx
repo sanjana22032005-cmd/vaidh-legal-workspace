@@ -31,7 +31,7 @@ function Section({
       <h2 className="eyebrow flex items-baseline gap-2">
         {title} <span className="font-normal tabular-nums">{count}</span>
       </h2>
-      <div className="mt-2.5 overflow-hidden rounded-lg border bg-card shadow-sheet">
+      <div className="mt-2.5 overflow-hidden panel">
         {children}
       </div>
     </section>
@@ -105,7 +105,7 @@ export function WorkspaceScreen({
     ) : null;
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-6 py-8">
+    <div className="mx-auto w-full max-w-[88rem] px-4 py-6 sm:px-6 lg:py-8">
       <div className="grid gap-8 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <aside>
           <p className="eyebrow mb-2.5">Folders</p>
@@ -188,7 +188,7 @@ export function WorkspaceScreen({
                   </ToggleGroupItem>
                 </ToggleGroup>
               </div>
-              <div className="mt-2.5 overflow-hidden rounded-lg border bg-card shadow-sheet">
+              <div className="mt-2.5 overflow-hidden panel">
                 <SearchResults
                   caseId={caseId}
                   q={q}
@@ -203,13 +203,13 @@ export function WorkspaceScreen({
           ) : (
             <>
               {workspace.status === "loading" ? (
-                <div className="overflow-hidden rounded-lg border bg-card shadow-sheet">
+                <div className="overflow-hidden panel">
                   <ListSkeleton rows={4} />
                 </div>
               ) : null}
 
               {workspace.status === "error" ? (
-                <div className="rounded-lg border bg-card shadow-sheet">
+                <div className="panel">
                   <ErrorState
                     error={workspace.error}
                     onRetry={workspace.refetch}
@@ -219,7 +219,7 @@ export function WorkspaceScreen({
               ) : null}
 
               {workspace.status === "success" && caseIsEmpty ? (
-                <div className="rounded-lg border bg-card shadow-sheet">
+                <div className="panel">
                   <EmptyState
                     icon={<FolderOpen className="size-5" aria-hidden />}
                     title="No files in this case yet"
@@ -234,7 +234,7 @@ export function WorkspaceScreen({
 
               {workspace.status === "success" && !caseIsEmpty ? (
                 shownSources.length + shownDocuments.length === 0 ? (
-                  <div className="rounded-lg border bg-card shadow-sheet">
+                  <div className="panel">
                     <EmptyState
                       icon={<FolderOpen className="size-5" aria-hidden />}
                       title="This folder is empty"

@@ -91,7 +91,7 @@ export function SaveVersionDialog({
     <Dialog open={open} onOpenChange={(next) => (save.pending ? undefined : onOpenChange(next))}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-2xl">Save a version</DialogTitle>
+          <DialogTitle>Save a version</DialogTitle>
           <DialogDescription>
             A version is a permanent record of the draft on <span className="font-mono text-xs">{branchName}</span> as
             it stands now, including other people's changes. It cannot be edited afterwards.

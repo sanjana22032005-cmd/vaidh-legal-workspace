@@ -1,5 +1,5 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ApprovalBadge, KindBadge, QualifierBadge, ReviewBadge } from "./badges";
 import { fieldLabel, formatValue, isUnknown, type EvidenceRow } from "./model";
@@ -17,18 +17,17 @@ export function EvidenceTable({
   sourceLabel: (row: EvidenceRow) => string;
 }) {
   return (
-    <div className="overflow-x-auto rounded-lg border bg-paper shadow-sheet">
-      <Table className="min-w-[58rem]">
+    <div className="panel overflow-hidden">
+      <Table className="min-w-[60rem]">
         <TableHeader>
           <TableRow>
-            <TableHead className="w-32">Field</TableHead>
-            <TableHead className="min-w-40">Value</TableHead>
-            <TableHead className="w-28">Qualifier</TableHead>
+            <TableHead>Field</TableHead>
+            <TableHead>Value and qualifier</TableHead>
             <TableHead>Source and page</TableHead>
             <TableHead>Supporting text</TableHead>
-            <TableHead className="w-36">Status</TableHead>
-            <TableHead className="w-32">Approval</TableHead>
-            <TableHead className="w-40">Last changed</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Approval</TableHead>
+            <TableHead>Last changed</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -42,7 +41,7 @@ export function EvidenceTable({
                 className={cn("cursor-pointer align-top", row.supersededBy && "text-muted-foreground")}
                 onClick={() => onSelect(entry.id)}
               >
-                <TableCell className="font-medium">
+                <TableCell className="font-medium whitespace-nowrap">
                   <button
                     type="button"
                     className="text-left underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-hidden"
@@ -55,20 +54,22 @@ export function EvidenceTable({
                     {fieldLabel(entry.field_key)}
                   </button>
                 </TableCell>
-                <TableCell className={cn("font-serif text-base whitespace-normal", row.supersededBy && "line-through decoration-1", isUnknown(entry.value) && "italic")}>
-                  {formatValue(entry.value)}
+                <TableCell className="min-w-36 whitespace-normal">
+                  <span className={cn("block font-serif text-base leading-snug", row.supersededBy && "line-through decoration-1", isUnknown(entry.value) && "italic")}>
+                    {formatValue(entry.value)}
+                  </span>
+                  <span className="mt-1 block">
+                    <QualifierBadge qualifier={entry.qualifier} />
+                  </span>
                 </TableCell>
-                <TableCell>
-                  <QualifierBadge qualifier={entry.qualifier} />
-                </TableCell>
-                <TableCell className="max-w-52 whitespace-normal">
+                <TableCell className="max-w-52 min-w-40 whitespace-normal">
                   <span className="block">{sourceLabel(row)}</span>
                   <span className="block text-xs text-muted-foreground">
                     {entry.source ? (entry.source.page !== null ? `Page ${entry.source.page}` : "Not paged") : "No file"}
                     {entry.source?.label ? <span className="text-warning"> · {entry.source.label}</span> : null}
                   </span>
                 </TableCell>
-                <TableCell className="max-w-64 whitespace-normal">
+                <TableCell className="max-w-64 min-w-40 whitespace-normal">
                   {entry.source?.quote ? (
                     <span className="line-clamp-2 text-sm">“{entry.source.quote}”</span>
                   ) : entry.note ? (
@@ -88,8 +89,10 @@ export function EvidenceTable({
                 <TableCell>
                   <ApprovalBadge entry={entry} />
                 </TableCell>
-                <TableCell className="text-sm">
-                  <span className="block">{formatDateTime(row.updatedAt)}</span>
+                <TableCell className="text-sm whitespace-nowrap">
+                  <time className="block" dateTime={row.updatedAt} title={formatDateTime(row.updatedAt)}>
+                    {formatDate(row.updatedAt)}
+                  </time>
                   <span className="block text-xs text-muted-foreground">{row.updatedBy}</span>
                 </TableCell>
               </TableRow>

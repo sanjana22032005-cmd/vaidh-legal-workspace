@@ -22,7 +22,7 @@ const text = (block: Block | null) => (block ? blockText(block) : "");
 function Change({ change }: { change: DiffChange }) {
   const tone = CHANGE_TONE[change.change as keyof typeof CHANGE_TONE] ?? "neutral";
   return (
-    <li className="rounded-lg border bg-paper p-4 shadow-sheet">
+    <li className="panel p-4">
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge tone={tone}>{CHANGE_LABEL[change.change] ?? change.change}</StatusBadge>
         {change.moved ? (

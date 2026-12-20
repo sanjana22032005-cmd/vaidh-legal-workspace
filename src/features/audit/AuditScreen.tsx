@@ -1,4 +1,6 @@
-import { ChevronRight, Loader2, ScrollText, X } from "lucide-react";
+import { SectionHeader } from "@/components/layout/Page";
+import { FilterSelect } from "@/components/forms/FilterSelect";
+import { ChevronRight, Loader2, Lock, ScrollText, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { StatusBadge } from "@/components/data/badges";
 import { InlineNotice } from "@/components/feedback/InlineNotice";
@@ -7,7 +9,6 @@ import { AppLink } from "@/components/nav/AppLink";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useCase } from "@/features/cases/CaseLayout";
 import { api, describeError, type AuditEvent } from "@/lib/api";
@@ -30,46 +31,12 @@ import {
   type AuditView,
 } from "./model";
 
-const ALL = "all";
 
-function Pick({
-  id,
-  label,
-  value,
-  allLabel,
-  options,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: string | undefined;
-  allLabel: string;
-  options: readonly { value: string; label: string }[];
-  onChange: (value: string | undefined) => void;
-}) {
-  return (
-    <div className="min-w-0 space-y-1.5">
-      <Label htmlFor={id} className="text-xs text-muted-foreground">
-        {label}
-      </Label>
-      <Select value={value ?? ALL} onValueChange={(next) => onChange(next === ALL ? undefined : next)}>
-        <SelectTrigger id={id} className="w-full bg-paper">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{allLabel}</SelectItem>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
-function EventDetail({ event, onClose }: { event: AuditEvent | null; onClose: () => void }) {
+function EventDetail({ event: current, onClose }: { event: AuditEvent | null; onClose: () => void }) {
+  // Keep showing the record while the panel slides shut, so it never stands empty and unnamed.
+  const lastRef = useRef<AuditEvent | null>(null);
+  if (current) lastRef.current = current;
+  const event = current ?? lastRef.current;
   const link = event ? linkFor(event) : null;
   const rows = event ? detailRows(event.details) : [];
   const ids: [string, string | null][] = event
@@ -82,7 +49,7 @@ function EventDetail({ event, onClose }: { event: AuditEvent | null; onClose: ()
       ]
     : [];
   return (
-    <Sheet open={event !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
+    <Sheet open={current !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
         {event ? (
           <>
@@ -232,24 +199,23 @@ export function AuditScreen({ view, onViewChange }: { view: AuditView; onViewCha
       : [];
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-6 py-10">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <h2 className="text-xl font-semibold">Audit log</h2>
-          <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted-foreground">
-            Who did what on this case, newest first, including attempts that were refused. Records are permanent: nothing here
-            can be edited or deleted.
-          </p>
-        </div>
-        <StatusBadge>Read-only</StatusBadge>
-      </div>
+    <div className="mx-auto w-full max-w-[88rem] px-4 py-6 sm:px-6 lg:py-8 [&>*]:max-w-6xl">
+      <SectionHeader
+        title="Audit log"
+        badge={
+          <StatusBadge tone="outline" icon={<Lock aria-hidden />}>
+            Read-only
+          </StatusBadge>
+        }
+        description="Who did what on this case, newest first, including attempts that were refused. Records are permanent: nothing here can be edited or deleted."
+      />
 
       <form
         aria-label="Filter the audit log"
         onSubmit={(event) => event.preventDefault()}
-        className="mt-6 grid gap-3 rounded-lg border bg-paper p-4 shadow-sheet sm:grid-cols-2 lg:grid-cols-5"
+        className="mt-6 grid gap-3 panel p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
       >
-        <Pick
+        <FilterSelect
           id="audit-action"
           label="Action"
           value={view.action}
@@ -257,8 +223,8 @@ export function AuditScreen({ view, onViewChange }: { view: AuditView; onViewCha
           options={ACTION_GROUPS.map((group) => ({ value: group.prefix, label: group.label }))}
           onChange={(action) => set({ action })}
         />
-        <Pick id="audit-actor" label="Person" value={view.actor} allLabel="Everyone" options={actorOptions} onChange={(actor) => set({ actor })} />
-        <Pick id="audit-outcome" label="Outcome" value={view.outcome} allLabel="Any outcome" options={OUTCOMES} onChange={(outcome) => set({ outcome })} />
+        <FilterSelect id="audit-actor" label="Person" value={view.actor} allLabel="Everyone" options={actorOptions} onChange={(actor) => set({ actor })} />
+        <FilterSelect id="audit-outcome" label="Outcome" value={view.outcome} allLabel="Any outcome" options={OUTCOMES} onChange={(outcome) => set({ outcome })} />
         <div className="min-w-0 space-y-1.5">
           <Label htmlFor="audit-from" className="text-xs text-muted-foreground">
             From
@@ -281,7 +247,7 @@ export function AuditScreen({ view, onViewChange }: { view: AuditView; onViewCha
       </form>
       {rangeProblem ? <InlineNotice className="mt-4">{rangeProblem}</InlineNotice> : null}
 
-      <div className="mt-5 overflow-hidden rounded-lg border bg-paper shadow-sheet">
+      <div className="mt-5 overflow-hidden panel">
         {first.status === "loading" ? (
           <ListSkeleton rows={6} />
         ) : first.status === "error" ? (
@@ -299,8 +265,7 @@ export function AuditScreen({ view, onViewChange }: { view: AuditView; onViewCha
                   <button
                     type="button"
                     onClick={() => setSelected(event)}
-                    aria-label={`${eventTitle(event)} by ${actorName(event)}, ${formatDateTime(event.occurred_at)}. Show details`}
-                    className="grid w-full gap-x-4 gap-y-1 px-5 py-3.5 text-left transition-colors hover:bg-accent/40 md:grid-cols-[11rem_minmax(0,1fr)_10rem_13rem] md:items-center"
+                    className="grid w-full cursor-pointer gap-x-4 gap-y-1 px-4 py-3 text-left transition-colors hover:bg-accent/40 md:grid-cols-[11rem_minmax(0,1fr)_10rem_13rem] md:items-center"
                   >
                     <time dateTime={event.occurred_at} className="text-sm text-muted-foreground tabular-nums">
                       {formatDateTime(event.occurred_at)}
@@ -315,6 +280,7 @@ export function AuditScreen({ view, onViewChange }: { view: AuditView; onViewCha
                     <span className="min-w-0 truncate text-sm">{actorName(event)}</span>
                     <span className="flex items-center gap-2 md:justify-end">
                       <StatusBadge tone={outcomeTone(event.outcome)}>{outcomeLabel(event.outcome)}</StatusBadge>
+                      <span className="sr-only">Show details</span>
                       <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
                     </span>
                   </button>

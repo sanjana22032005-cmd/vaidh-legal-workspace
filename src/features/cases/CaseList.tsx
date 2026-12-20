@@ -11,13 +11,13 @@ export function CaseList({ cases }: { cases: CaseSummary[] }) {
         <li key={item.id}>
           <AppLink
             dest={{ to: "case", caseId: item.id, tab: "workspace" }}
-            className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-3 px-5 py-5 transition-colors hover:bg-accent/50 md:grid-cols-[9.5rem_minmax(0,1fr)_auto_auto]"
+            className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 px-4 py-3.5 transition-colors hover:bg-accent/40 md:grid-cols-[9.5rem_minmax(0,1fr)_auto_auto]"
           >
             <span className="order-2 col-span-2 truncate font-mono text-xs text-muted-foreground md:order-none md:col-span-1">
               {item.external_ref}
             </span>
             <span className="order-1 min-w-0 md:order-none">
-              <span className="block truncate font-serif text-xl font-medium text-foreground group-hover:text-primary">
+              <span className="block truncate font-serif text-lg leading-snug font-medium text-foreground group-hover:text-primary">
                 {item.name}
               </span>
               <span className="mt-0.5 block truncate text-sm text-muted-foreground">

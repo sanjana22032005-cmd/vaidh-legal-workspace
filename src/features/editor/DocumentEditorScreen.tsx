@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { RoleBadge, StatusBadge } from "@/components/data/badges";
+import { RoleBadge, StatusBadge, UserAvatar } from "@/components/data/badges";
 import { ErrorState, NotFoundScreen } from "@/components/feedback/states";
 import { AppLink } from "@/components/nav/AppLink";
 import { Button } from "@/components/ui/button";
@@ -80,12 +80,16 @@ function SyncStatus({ snapshot }: { snapshot: SyncSnapshot }) {
   if (!snapshot.online) {
     return (
       <StatusBadge tone="warning" icon={<CloudOff aria-hidden />}>
-        {snapshot.sync === "saved" ? "Offline" : "Offline · changes kept on this device"}
+        {snapshot.sync === "saved" ? "Offline" : "Offline · changes waiting on this device"}
       </StatusBadge>
     );
   }
   if (snapshot.sync !== "saved") {
-    return <StatusBadge icon={<Loader2 className="animate-spin" aria-hidden />}>Saving…</StatusBadge>;
+    return (
+      <StatusBadge tone="info" icon={<Loader2 className="animate-spin" aria-hidden />}>
+        {snapshot.sync === "sending" ? "Saving…" : "Unsaved changes"}
+      </StatusBadge>
+    );
   }
   return (
     <StatusBadge tone="success" icon={<Check aria-hidden />}>
@@ -219,33 +223,8 @@ function BranchEditor({
         ) : null}
       </div>
 
-      <div className="mt-6 grid gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="mt-5 grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5" aria-live="polite">
-              <SyncStatus snapshot={snapshot} />
-              <StatusBadge tone={snapshot.dirty ? "warning" : "neutral"}>
-                {snapshot.dirty ? "Changes since the last saved version" : "Matches the last saved version"}
-              </StatusBadge>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {canComment ? (
-                <Button
-                  variant="outline"
-                  disabled={!anchor}
-                  title={anchor ? undefined : "Click a paragraph or select a passage first"}
-                  onClick={() => setComposeRequest((n) => n + 1)}
-                >
-                  <MessageSquarePlus aria-hidden /> Comment
-                </Button>
-              ) : null}
-              {canEdit && editable ? (
-                <Button onClick={() => setSaveOpen(true)} disabled={!snapshot.dirty && snapshot.sync === "saved"}>
-                  <Save aria-hidden /> Save version
-                </Button>
-              ) : null}
-            </div>
-          </div>
           <DocumentEditor
             ref={editorRef}
             initialBlocks={client.getBlocks()}
@@ -253,6 +232,46 @@ function BranchEditor({
             onChange={onChange}
             commentMarks={marks}
             onAnchorChange={setAnchor}
+            header={
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2">
+                <div className="flex flex-wrap items-center gap-1.5" aria-live="polite">
+                  <SyncStatus snapshot={snapshot} />
+                  <StatusBadge tone={snapshot.dirty ? "warning" : "outline"}>
+                    {snapshot.dirty ? "Changes since the last saved version" : "Matches the last saved version"}
+                  </StatusBadge>
+                  {conflictCount > 0 ? (
+                    <a href="#edit-conflicts" className="rounded-[5px]">
+                      <StatusBadge tone="danger" icon={<AlertTriangle aria-hidden />}>
+                        {conflictCount === 1 ? "1 edit conflict" : `${conflictCount} edit conflicts`}
+                      </StatusBadge>
+                    </a>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {canComment ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!anchor}
+                      title={anchor ? undefined : "Click a paragraph or select a passage first"}
+                      onClick={() => setComposeRequest((n) => n + 1)}
+                    >
+                      <MessageSquarePlus aria-hidden /> Comment
+                    </Button>
+                  ) : null}
+                  {canEdit && editable ? (
+                    <Button
+                      size="sm"
+                      onClick={() => setSaveOpen(true)}
+                      disabled={!snapshot.dirty && snapshot.sync === "saved"}
+                      title={!snapshot.dirty && snapshot.sync === "saved" ? "Nothing has changed since the last saved version" : undefined}
+                    >
+                      <Save aria-hidden /> Save version
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            }
           />
         </div>
 
@@ -280,7 +299,7 @@ function BranchEditor({
           />
           <section aria-label="About this draft">
             <h3 className="eyebrow">About this draft</h3>
-            <dl className="mt-2.5 space-y-4 rounded-lg border bg-card p-4 shadow-sheet">
+            <dl className="mt-2.5 space-y-4 panel p-4">
               <Fact label="Branch">
                 <span className="font-mono text-xs">{live.name}</span>
                 {live.is_default ? <span className="text-muted-foreground"> · main line</span> : null}
@@ -303,10 +322,23 @@ function BranchEditor({
               ) : null}
             </dl>
           </section>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Changes by other people appear here within a few seconds. Live cursors and the list of people currently in
-            the draft are not available yet.
-          </p>
+          <section aria-label="People in this draft">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="eyebrow">People in this draft</h3>
+              <StatusBadge tone="outline">Not live yet</StatusBadge>
+            </div>
+            <div className="panel mt-2.5 p-4">
+              <p className="flex items-center gap-2.5 text-sm">
+                <UserAvatar name={me.user.display_name} className="size-7" />
+                <span className="min-w-0 truncate font-medium">{me.user.display_name}</span>
+                <span className="text-xs text-muted-foreground">(you)</span>
+              </p>
+              <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+                Changes by other people appear here within a few seconds. Live cursors and the list of people
+                currently in the draft are not available yet, so only you are shown.
+              </p>
+            </div>
+          </section>
         </aside>
       </div>
 
@@ -399,7 +431,7 @@ export function DocumentEditorScreen({
 
   if (document.status === "loading") {
     return (
-      <div role="status" aria-label="Loading draft" className="mx-auto w-full max-w-6xl space-y-4 px-6 py-8">
+      <div role="status" aria-label="Loading draft" className="mx-auto w-full max-w-[88rem] space-y-4 px-4 py-6 sm:px-6 lg:py-8">
         <Skeleton className="h-4 w-24" />
         <Skeleton className="h-8 w-80 max-w-full" />
         <Skeleton className="h-[28rem] w-full" />
@@ -428,17 +460,17 @@ export function DocumentEditorScreen({
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-8">
+    <div className="mx-auto w-full max-w-[88rem] px-4 py-6 sm:px-6 lg:py-8">
       {back}
-      <header className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <header className="mt-3 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <p className="eyebrow">Draft</p>
-          <h2 className="mt-1 text-2xl font-semibold break-words">{document.data.document.title}</h2>
+          <h2 className="page-title mt-0.5 break-words">{document.data.document.title}</h2>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <GitBranch className="size-4 text-muted-foreground" aria-hidden />
           <Select value={branch.id} onValueChange={requestBranch}>
-            <SelectTrigger className="h-9 w-60 bg-paper font-mono text-xs" aria-label="Branch">
+            <SelectTrigger className="h-9 w-52 max-w-full font-mono text-xs" aria-label="Branch">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

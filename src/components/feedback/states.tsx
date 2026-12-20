@@ -25,16 +25,16 @@ function Frame({
     <div
       role={role}
       className={cn(
-        "mx-auto flex max-w-md flex-col items-center px-6 py-14 text-center",
+        "mx-auto flex max-w-md flex-col items-center px-6 py-12 text-center",
         className,
       )}
     >
-      <div className="flex size-11 items-center justify-center rounded-full border bg-paper text-muted-foreground">
+      <div className="flex size-10 items-center justify-center rounded-md border bg-secondary text-muted-foreground">
         {icon}
       </div>
-      <h2 className="mt-4 text-xl font-semibold text-foreground">{title}</h2>
+      <h2 className="section-title mt-4 text-foreground">{title}</h2>
       {children ? (
-        <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{children}</div>
+        <div className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{children}</div>
       ) : null}
       {actions ? <div className="mt-6 flex flex-wrap justify-center gap-2">{actions}</div> : null}
     </div>
@@ -169,7 +169,7 @@ export function ListSkeleton({ rows = 3 }: { rows?: number }) {
   return (
     <div role="status" aria-label="Loading" className="divide-y">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex items-center gap-6 px-5 py-5">
+        <div key={i} className="flex items-center gap-6 px-4 py-4">
           <Skeleton className="h-4 w-24" />
           <div className="flex-1 space-y-2">
             <Skeleton className="h-5 w-1/3" />

@@ -64,7 +64,7 @@ export function EvidenceApprovalDialog({ caseId, entry, source, onClose, onDone,
     <Dialog open={entry !== null} onOpenChange={(next) => (approve.pending || next ? undefined : close())}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-2xl">Approve this value?</DialogTitle>
+          <DialogTitle>Approve this value?</DialogTitle>
           <DialogDescription>
             Your approval is recorded with your name and the time, for this entry only. Other entries with the same
             value are not approved by it.
@@ -113,7 +113,7 @@ export function EvidenceRevocationDialog({ caseId, entry, source, onClose, onDon
     <Dialog open={entry !== null} onOpenChange={(next) => (revoke.pending || next ? undefined : close())}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-2xl">Withdraw this approval?</DialogTitle>
+          <DialogTitle>Withdraw this approval?</DialogTitle>
           <DialogDescription>
             The value stays on record but is no longer shown as approved. The withdrawal is recorded with your name.
             This entry cannot be approved again afterwards.

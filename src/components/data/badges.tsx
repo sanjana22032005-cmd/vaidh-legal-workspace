@@ -4,10 +4,11 @@ import type { CaseRole, CaseStatus } from "@/lib/api";
 import { caseRoleLabel, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type Tone = "neutral" | "primary" | "success" | "warning" | "info" | "danger";
+type Tone = "neutral" | "outline" | "primary" | "success" | "warning" | "info" | "danger";
 
 const TONE: Record<Tone, string> = {
   neutral: "border-border bg-secondary text-secondary-foreground",
+  outline: "border-input bg-paper text-muted-foreground",
   primary: "border-primary/20 bg-accent text-accent-foreground",
   success: "border-success/25 bg-success-soft text-success",
   warning: "border-warning/25 bg-warning-soft text-warning",
@@ -30,7 +31,7 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium [&_svg]:size-3",
+        "inline-flex h-5.5 items-center gap-1 whitespace-nowrap rounded-[5px] border px-2 text-xs leading-none font-medium [&_svg]:size-3 [&_svg]:shrink-0",
         TONE[tone],
         className,
       )}
@@ -48,8 +49,13 @@ const ROLE_TONE: Record<CaseRole, Tone> = {
 };
 
 /** The caller's role on a case, as the server reported it. */
-export function RoleBadge({ role }: { role: CaseRole }) {
-  return <StatusBadge tone={ROLE_TONE[role]}>{caseRoleLabel(role)}</StatusBadge>;
+export function RoleBadge({ role, label }: { role: CaseRole; label?: string }) {
+  return (
+    <StatusBadge tone={ROLE_TONE[role]}>
+      {label ? <span className="font-normal opacity-80">{label}:</span> : null}
+      {caseRoleLabel(role)}
+    </StatusBadge>
+  );
 }
 
 export function CaseStatusBadge({ status }: { status: CaseStatus }) {
@@ -73,7 +79,7 @@ export function UserAvatar({ name, className }: { name: string; className?: stri
     <span
       aria-hidden
       className={cn(
-        "inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground",
+        "inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-[0.6875rem] font-semibold tracking-wide text-primary-foreground",
         className,
       )}
     >

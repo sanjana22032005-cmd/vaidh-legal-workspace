@@ -92,7 +92,7 @@ export function ReviewRequestDialog({
     <Dialog open={open} onOpenChange={(next) => (create.pending ? undefined : onOpenChange(next))}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="text-2xl">New review request</DialogTitle>
+          <DialogTitle>New review request</DialogTitle>
           <DialogDescription>
             Ask for the saved changes on one branch to be reviewed and brought into another. It starts as a draft that
             you send for review when ready. Only saved versions are compared; unsaved edits are not included.

@@ -58,7 +58,7 @@ export function ExtractionDialog({
     <Dialog open={open} onOpenChange={(next) => (extract.pending ? undefined : onOpenChange(next))}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="text-2xl">Extract evidence</DialogTitle>
+          <DialogTitle>Extract evidence</DialogTitle>
           <DialogDescription>
             Reads the effective date, the liability cap and the notice period from one file, by fixed rules. Each
             finding keeps the passage it came from. Nothing is guessed: a notice period that is absent or not agreed

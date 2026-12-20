@@ -2,6 +2,7 @@ import { CheckCircle2, Loader2, MailOpen, MailX } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { InlineNotice } from "@/components/feedback/InlineNotice";
 import { ErrorState, FullPageLoader } from "@/components/feedback/states";
+import { PasswordInput } from "@/components/forms/PasswordInput";
 import { BrandMark, Wordmark } from "@/components/layout/Brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,20 +21,20 @@ const MAX_NAME = 200;
 function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-background">
-      <header className="flex items-center gap-3 border-b bg-paper px-6 py-4">
-        <BrandMark />
-        <Wordmark />
+      <header className="flex h-12 items-center gap-2.5 border-b bg-paper px-4 sm:px-6">
+        <BrandMark className="size-7" />
+        <Wordmark className="text-lg" />
       </header>
-      <main className="mx-auto w-full max-w-lg px-6 py-12">{children}</main>
+      <main className="mx-auto w-full max-w-lg px-4 py-8 sm:px-6 sm:py-12">{children}</main>
     </div>
   );
 }
 
 function Panel({ icon, title, children, actions }: { icon: ReactNode; title: string; children: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="rounded-lg border bg-paper p-7 shadow-sheet">
-      <div className="flex size-11 items-center justify-center rounded-full border bg-background text-muted-foreground">{icon}</div>
-      <h1 className="mt-4 text-2xl font-semibold">{title}</h1>
+    <div className="panel p-5 sm:p-7">
+      <div className="flex size-10 items-center justify-center rounded-md border bg-secondary text-muted-foreground">{icon}</div>
+      <h1 className="page-title mt-4">{title}</h1>
       <div className="mt-2 space-y-3 text-sm leading-relaxed text-muted-foreground">{children}</div>
       {actions ? <div className="mt-6 flex flex-wrap gap-2">{actions}</div> : null}
     </div>
@@ -223,16 +224,16 @@ export function InviteScreen({
 
   return (
     <Shell>
-      <div className="rounded-lg border bg-paper p-7 shadow-sheet">
-        <div className="flex size-11 items-center justify-center rounded-full border bg-background text-muted-foreground">
+      <div className="panel p-5 sm:p-7">
+        <div className="flex size-10 items-center justify-center rounded-md border bg-secondary text-muted-foreground">
           <MailOpen className="size-5" aria-hidden />
         </div>
-        <h1 className="mt-4 text-2xl font-semibold">You have been invited to a case</h1>
+        <h1 className="page-title mt-4">You have been invited to a case</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           To accept, create your account or sign in. The case and your role are shown once you accept.
         </p>
 
-        <div role="tablist" aria-label="How to accept" className="mt-6 grid grid-cols-2 rounded-md border bg-background p-0.5">
+        <div role="tablist" aria-label="How to accept" className="mt-6 grid grid-cols-2 gap-0.5 rounded-md border bg-secondary p-0.5">
           {(
             [
               ["new", "I am new to Vaidh"],
@@ -249,8 +250,8 @@ export function InviteScreen({
                 redeem.reset();
               }}
               className={cn(
-                "rounded px-3 py-2 text-sm transition-colors",
-                mode === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                "cursor-pointer rounded px-3 py-2 text-sm transition-colors",
+                mode === value ? "bg-paper font-medium text-foreground shadow-sheet" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {label}
@@ -284,9 +285,8 @@ export function InviteScreen({
             </div>
             <div className="space-y-2">
               <Label htmlFor="invite-password">Choose a password</Label>
-              <Input
+              <PasswordInput
                 id="invite-password"
-                type="password"
                 autoComplete="new-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}

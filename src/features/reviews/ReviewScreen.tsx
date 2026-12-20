@@ -110,7 +110,7 @@ export function ReviewScreen({
       return <ErrorState error={loaded.error} onRetry={loaded.refetch} className="pt-16" title="This review could not be loaded" />;
     }
     return (
-      <div role="status" aria-label="Loading review" className="mx-auto w-full max-w-7xl space-y-4 px-6 py-8">
+      <div role="status" aria-label="Loading review" className="mx-auto w-full max-w-[88rem] space-y-4 px-4 py-6 sm:px-6 lg:py-8">
         <Skeleton className="h-4 w-24" />
         <Skeleton className="h-9 w-96 max-w-full" />
         <Skeleton className="h-24 w-full" />
@@ -199,7 +199,7 @@ export function ReviewScreen({
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-8">
+    <div className="mx-auto w-full max-w-[88rem] px-4 py-6 sm:px-6 lg:py-8">
       <AppLink dest={{ to: "reviews", caseId }} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden /> All reviews
       </AppLink>
@@ -208,7 +208,7 @@ export function ReviewScreen({
         <div className="min-w-0">
           <p className="eyebrow">Review · {data.document.document.title}</p>
           <div className="mt-1 flex flex-wrap items-center gap-3">
-            <h2 className="text-2xl font-semibold break-words">{review.title}</h2>
+            <h2 className="page-title break-words">{review.title}</h2>
             <ReviewStateBadge state={review.state} />
             {loaded.status === "loading" ? <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Refreshing" /> : null}
           </div>
@@ -254,7 +254,7 @@ export function ReviewScreen({
 
       <section
         aria-label="Where this review stands"
-        className={cn("mt-5 rounded-lg border bg-paper p-4 shadow-sheet", merged && "border-success/30")}
+        className={cn("mt-5 panel p-4", merged && "border-success/30")}
       >
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex min-w-0 gap-3">
@@ -322,7 +322,7 @@ export function ReviewScreen({
           >
             {item.label}
             {item.id === "merge" && counts.unresolved > 0 && !outdated ? (
-              <span className="ml-2 rounded-full bg-warning-soft px-1.5 py-0.5 text-xs font-medium text-warning">{counts.unresolved}</span>
+              <span className="ml-2 rounded-[5px] border border-warning/25 bg-warning-soft px-1.5 py-0.5 text-xs font-medium text-warning">{counts.unresolved}</span>
             ) : null}
           </button>
         ))}

@@ -47,13 +47,13 @@ export function AssistantScreen() {
     setSourceIds((current) => (on ? [...new Set([...current, id])] : current.filter((value) => value !== id)));
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-6 py-10">
+    <div className="mx-auto w-full max-w-[88rem] px-4 py-6 sm:px-6 lg:py-8 [&>*]:max-w-6xl">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-xl font-semibold">
+          <h2 className="flex items-center gap-2 page-title">
             <Sparkles className="size-5 text-brass" aria-hidden /> AI assistant
           </h2>
-          <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted-foreground">
+          <p className="lede mt-1">
             Drafting help for this case. This page shows where the assistant will be and how it will work.
           </p>
         </div>
@@ -64,7 +64,7 @@ export function AssistantScreen() {
 
       <div role="status" className="mt-6 rounded-lg border border-dashed border-brass/50 bg-paper p-5">
         <p className="font-serif text-lg font-semibold">The assistant is not connected</p>
-        <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-muted-foreground">
+        <p className="lede mt-1.5">
           No AI service is connected to Vaidh yet. Nothing you choose or type on this page is sent anywhere, and no
           suggestion will be produced. It will start working once the AI service is in place.
         </p>
@@ -80,7 +80,7 @@ export function AssistantScreen() {
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <section aria-labelledby="assistant-context" className="rounded-lg border bg-paper p-5 shadow-sheet">
+        <section aria-labelledby="assistant-context" className="panel p-5">
           <h3 id="assistant-context" className="text-lg font-semibold">
             Context for this case
           </h3>
@@ -166,7 +166,7 @@ export function AssistantScreen() {
           )}
         </section>
 
-        <section aria-labelledby="assistant-ask" className="rounded-lg border bg-paper p-5 shadow-sheet">
+        <section aria-labelledby="assistant-ask" className="panel p-5">
           <h3 id="assistant-ask" className="text-lg font-semibold">
             Ask the assistant
           </h3>
@@ -230,7 +230,7 @@ export function AssistantScreen() {
         </section>
       </div>
 
-      <section aria-labelledby="assistant-planned" className="mt-6 rounded-lg border bg-paper p-5 shadow-sheet">
+      <section aria-labelledby="assistant-planned" className="mt-6 panel p-5">
         <h3 id="assistant-planned" className="text-lg font-semibold">
           Planned, not yet available
         </h3>

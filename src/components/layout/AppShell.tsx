@@ -1,5 +1,5 @@
 import { Bell, ChevronRight, ChevronsUpDown, FolderClosed, LayoutList, LogOut, Settings } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { UserAvatar } from "@/components/data/badges";
 import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
@@ -29,6 +29,7 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { useMe, useSession } from "@/features/auth/session";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
@@ -36,24 +37,33 @@ import { useNotifications } from "@/features/notifications/useNotifications";
 import { API_MODE } from "@/lib/api";
 import { firmRoleLabel } from "@/lib/format";
 import { breadcrumbsFor, pathFor } from "@/lib/nav";
+import { cn } from "@/lib/utils";
 
 function AppSidebar({ onSignOut }: { onSignOut: () => void }) {
   const me = useMe();
   const path = useCurrentPath();
   const { unread } = useNotifications();
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  // On a phone the sidebar is a drawer over the page: close it once a link has been followed.
+  useEffect(() => {
+    if (isMobile) setOpenMobile(false);
+  }, [path, isMobile, setOpenMobile]);
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="border-b">
-        <div className="flex items-center gap-2.5 px-1 py-1.5">
-          <BrandMark className="size-8" />
+      <SidebarHeader className="h-12 justify-center border-b border-sidebar-border py-0">
+        <AppLink
+          dest={{ to: "dashboard" }}
+          className="flex items-center gap-2.5 rounded-md px-1 outline-sidebar-ring group-data-[collapsible=icon]:px-0"
+        >
+          <BrandMark tone="inverse" className="size-7" />
           <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-            <Wordmark className="block leading-none" />
-            <span className="mt-1 block truncate text-xs text-muted-foreground">
-              {me.firm.name}
-            </span>
+            <Wordmark className="block text-lg leading-none text-sidebar-accent-foreground" />
+            <span className="mt-0.5 block truncate text-[0.6875rem] leading-tight text-sidebar-muted">{me.firm.name}</span>
           </div>
-        </div>
+          <span className="sr-only">All cases</span>
+        </AppLink>
       </SidebarHeader>
 
       <SidebarContent>
@@ -83,7 +93,11 @@ function AppSidebar({ onSignOut }: { onSignOut: () => void }) {
                     <span>Notifications</span>
                   </AppLink>
                 </SidebarMenuButton>
-                {unread > 0 ? <SidebarMenuBadge aria-label={`${unread} unread`}>{unread}</SidebarMenuBadge> : null}
+                {unread > 0 ? (
+                  <SidebarMenuBadge aria-label={`${unread} unread`} className="bg-brass text-paper peer-hover/menu-button:text-paper peer-data-[active=true]/menu-button:text-paper">
+                    {unread}
+                  </SidebarMenuBadge>
+                ) : null}
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={path === pathFor({ to: "settings" })} tooltip="Settings">
@@ -101,7 +115,7 @@ function AppSidebar({ onSignOut }: { onSignOut: () => void }) {
           <SidebarGroupLabel>My cases</SidebarGroupLabel>
           <SidebarGroupContent>
             {me.case_memberships.length === 0 ? (
-              <p className="px-2 py-1.5 text-xs leading-relaxed text-muted-foreground group-data-[collapsible=icon]:hidden">
+              <p className="px-2 py-1.5 text-xs leading-relaxed text-sidebar-muted group-data-[collapsible=icon]:hidden">
                 You are not a member of any case yet.
               </p>
             ) : (
@@ -118,7 +132,7 @@ function AppSidebar({ onSignOut }: { onSignOut: () => void }) {
                         <FolderClosed aria-hidden />
                         <span className="grid min-w-0 leading-tight">
                           <span className="truncate">{membership.case_name}</span>
-                          <span className="truncate font-mono text-[0.6875rem] text-muted-foreground">
+                          <span className="truncate font-mono text-[0.6875rem] text-sidebar-muted">
                             {membership.external_ref}
                           </span>
                         </span>
@@ -132,20 +146,21 @@ function AppSidebar({ onSignOut }: { onSignOut: () => void }) {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="border-t">
+      <SidebarFooter className="border-t border-sidebar-border">
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton size="lg" aria-label="Account menu">
-                  <UserAvatar name={me.user.display_name} />
+                <SidebarMenuButton size="lg">
+                  <UserAvatar name={me.user.display_name} className="bg-sidebar-primary text-sidebar-primary-foreground" />
                   <span className="grid min-w-0 flex-1 text-left leading-tight">
                     <span className="truncate text-sm font-medium">{me.user.display_name}</span>
-                    <span className="truncate text-xs text-muted-foreground">
+                    <span className="truncate text-xs text-sidebar-muted">
                       {firmRoleLabel(me.firm.firm_role)}
                     </span>
                   </span>
-                  <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" aria-hidden />
+                  <span className="sr-only">Account menu</span>
+                  <ChevronsUpDown className="ml-auto size-4 text-sidebar-muted" aria-hidden />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" className="w-60">
@@ -156,6 +171,9 @@ function AppSidebar({ onSignOut }: { onSignOut: () => void }) {
                       {me.user.email}
                     </span>
                   ) : null}
+                  <span className="mt-1 block truncate text-xs text-muted-foreground">
+                    {firmRoleLabel(me.firm.firm_role)} · {me.firm.name}
+                  </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
@@ -186,14 +204,19 @@ function Breadcrumbs() {
       <ol className="flex min-w-0 items-center gap-1 text-sm">
         {trail.map((crumb, index) => {
           const last = index === trail.length - 1;
+          // Narrow screens keep the page and its parent; the full trail needs a wide window.
+          const fromEnd = trail.length - 1 - index;
+          const visibility = last ? "flex" : fromEnd === 1 ? "hidden sm:flex" : "hidden lg:flex";
           return (
-            <li
-              key={`${index}-${crumb.label}`}
-              className={last ? "flex min-w-0 items-center gap-1" : "hidden min-w-0 items-center gap-1 sm:flex"}
-            >
-              {index > 0 ? <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground sm:block" aria-hidden /> : null}
+            <li key={`${index}-${crumb.label}`} className={cn(visibility, "items-center gap-1", last ? "min-w-0" : "max-w-48 shrink-0")}>
+              {index > 0 ? (
+                <ChevronRight
+                  className={cn("size-3.5 shrink-0 text-muted-foreground", last ? "hidden sm:block" : fromEnd === 1 ? "hidden lg:block" : "")}
+                  aria-hidden
+                />
+              ) : null}
               {crumb.dest && !last ? (
-                <AppLink dest={crumb.dest} className="truncate text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                <AppLink dest={crumb.dest} className="truncate rounded-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
                   {crumb.label}
                 </AppLink>
               ) : (
@@ -233,16 +256,20 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-h-screen w-full">
         <AppSidebar onSignOut={() => setConfirmOpen(true)} />
         <SidebarInset className="min-w-0 bg-background">
-          <div className="flex h-12 shrink-0 items-center gap-3 border-b bg-background/90 px-3">
-            <SidebarTrigger aria-label="Toggle sidebar" />
+          <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b bg-paper px-3 sm:gap-3 sm:px-4">
+            <SidebarTrigger aria-label="Toggle sidebar" className="size-8 text-muted-foreground hover:text-foreground" />
+            <span aria-hidden className="h-5 w-px shrink-0 bg-border" />
             <Breadcrumbs />
-            <NotificationBell />
             {API_MODE === "mock" ? (
-              <span className="shrink-0 rounded-full border border-dashed px-2.5 py-0.5 text-xs text-muted-foreground">
+              <span
+                title="The app is running on sample data. Nothing is sent to a server."
+                className="hidden shrink-0 rounded-[5px] border border-dashed border-input px-2 py-0.5 text-xs text-muted-foreground sm:inline"
+              >
                 Sample data
               </span>
             ) : null}
-          </div>
+            <NotificationBell />
+          </header>
           <div className="flex-1">{children}</div>
         </SidebarInset>
       </div>

@@ -18,8 +18,8 @@ export function InlineNotice({
     <div
       role={problem ? "alert" : "note"}
       className={cn(
-        "flex gap-2.5 rounded-md border px-3.5 py-3 text-sm",
-        problem ? "border-destructive/25 bg-destructive-soft text-destructive" : "border-dashed bg-paper/60 text-muted-foreground",
+        "flex gap-2.5 rounded-md border px-3.5 py-2.5 text-sm",
+        problem ? "border-destructive/25 bg-destructive-soft text-destructive" : "border-border bg-secondary/70 text-muted-foreground",
         className,
       )}
     >

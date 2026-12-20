@@ -1,22 +1,21 @@
+import { StatusBadge } from "@/components/data/badges";
+import { StatTile } from "@/components/data/StatTile";
+import { FilterSelect } from "@/components/forms/FilterSelect";
 import { GitPullRequestArrow, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { EmptyState, ErrorState, ListSkeleton, NotFoundScreen } from "@/components/feedback/states";
 import { AppLink } from "@/components/nav/AppLink";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/features/auth/session";
 import { useCan, useCase } from "@/features/cases/CaseLayout";
 import { hasCode, type ReviewRequest, type ReviewState } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import { REVIEW_STATES, STATE_LABEL, activeApproval, conflictCounts, previewOutdated, waitingOnMe } from "./model";
 import { ApprovalStatusBadge, BranchPair, ReviewStateBadge } from "./parts";
 import { ReviewRequestDialog } from "./ReviewRequestDialog";
 import { useCaseReviews, type ReviewItem } from "./useCaseReviews";
 
-const ALL = "all";
 
 export interface ReviewsView {
   state?: ReviewState;
@@ -28,68 +27,13 @@ export interface ReviewsView {
   by?: string;
 }
 
-function Stat({ label, value, hint, active, onClick }: { label: string; value: number; hint: string; active: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "rounded-lg border bg-paper p-4 text-left shadow-sheet transition-colors hover:border-primary/40",
-        active && "border-primary/60 bg-accent/40",
-      )}
-    >
-      <span className="block text-xs text-muted-foreground">{label}</span>
-      <span className="mt-1 block font-serif text-3xl font-semibold tabular-nums">{value}</span>
-      <span className="mt-1 block text-xs text-muted-foreground">{hint}</span>
-    </button>
-  );
-}
-
-function Pick({
-  id,
-  label,
-  value,
-  onChange,
-  options,
-  allLabel,
-}: {
-  id: string;
-  label: string;
-  value: string | undefined;
-  onChange: (value: string | undefined) => void;
-  options: { value: string; label: string }[];
-  allLabel: string;
-}) {
-  return (
-    <div className="min-w-0 space-y-1.5">
-      <Label htmlFor={id} className="text-xs text-muted-foreground">
-        {label}
-      </Label>
-      <Select value={value ?? ALL} onValueChange={(next) => onChange(next === ALL ? undefined : next)}>
-        <SelectTrigger id={id} className="w-full bg-paper">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{allLabel}</SelectItem>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
 function ReviewRow({ caseId, item, versionName, mine }: { caseId: string; item: ReviewItem; versionName: (revisionId: string) => string; mine: boolean }) {
   const { review, preview } = item;
   const counts = conflictCounts(preview);
   const approval = activeApproval(item.approvals) ?? item.approvals.find((entry) => entry.status === "consumed") ?? null;
   const outdated = preview && review.state !== "merged" ? previewOutdated(preview, item.target, item.source) : false;
   return (
-    <li className="rounded-lg border bg-paper p-4 shadow-sheet">
+    <li className="panel p-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <AppLink
@@ -101,7 +45,7 @@ function ReviewRow({ caseId, item, versionName, mine }: { caseId: string; item: 
           <p className="mt-0.5 truncate text-sm text-muted-foreground">{item.document.title}</p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {mine ? <span className="rounded-full border border-brass/40 px-2.5 py-0.5 text-xs font-medium">Waiting on you</span> : null}
+          {mine ? <StatusBadge tone="warning">Waiting on you</StatusBadge> : null}
           <ReviewStateBadge state={review.state} />
         </div>
       </div>
@@ -173,7 +117,7 @@ export function ReviewDashboard({
 
   if (loaded.status === "loading") {
     return (
-      <div role="status" aria-label="Loading reviews" className="mx-auto w-full max-w-7xl space-y-5 px-6 py-8">
+      <div role="status" aria-label="Loading reviews" className="mx-auto w-full max-w-[88rem] space-y-5 px-4 py-6 sm:px-6 lg:py-8">
         <Skeleton className="h-8 w-56" />
         <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {Array.from({ length: 6 }, (_, index) => (
@@ -214,11 +158,11 @@ export function ReviewDashboard({
   const people = [...new Map(items.map((item) => [item.review.requested_by.id, item.review.requested_by.display_name])).entries()].map(([value, label]) => ({ value, label }));
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-8">
+    <div className="mx-auto w-full max-w-[88rem] px-4 py-6 sm:px-6 lg:py-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h2 className="text-2xl font-semibold">Reviews</h2>
-          <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
+          <h2 className="page-title">Reviews</h2>
+          <p className="lede mt-1">
             Requests to bring the changes on one branch of a draft into another. A partner approves the exact combined
             text before anything is merged.
           </p>
@@ -230,21 +174,21 @@ export function ReviewDashboard({
         ) : null}
       </header>
 
-      <section aria-label="Review summary" className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Stat label="Waiting on you" value={items.filter(isMine).length} hint="Your turn to act" active={view.mine === true} onClick={() => onViewChange(view.mine ? {} : { mine: true })} />
-        <Stat label="Drafts" value={count("draft")} hint="Not yet sent for review" active={view.state === "draft" && !view.mine} onClick={() => only("draft")} />
-        <Stat label="In review" value={count("in_review")} hint="Awaiting partner approval" active={view.state === "in_review" && !view.mine} onClick={() => only("in_review")} />
-        <Stat label="Changes requested" value={count("changes_requested")} hint="Sent back to the requester" active={view.state === "changes_requested" && !view.mine} onClick={() => only("changes_requested")} />
-        <Stat label="Approved" value={count("approved")} hint="Ready to merge" active={view.state === "approved" && !view.mine} onClick={() => only("approved")} />
-        <Stat label="Merged" value={count("merged")} hint="Completed" active={view.state === "merged" && !view.mine} onClick={() => only("merged")} />
+      <section aria-label="Review summary" className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <StatTile label="Waiting on you" value={items.filter(isMine).length} hint="Your turn to act" active={view.mine === true} onClick={() => onViewChange(view.mine ? {} : { mine: true })} />
+        <StatTile label="Drafts" value={count("draft")} hint="Not yet sent for review" active={view.state === "draft" && !view.mine} onClick={() => only("draft")} />
+        <StatTile label="In review" value={count("in_review")} hint="Awaiting partner approval" active={view.state === "in_review" && !view.mine} onClick={() => only("in_review")} />
+        <StatTile label="Changes requested" value={count("changes_requested")} hint="Sent back to the requester" active={view.state === "changes_requested" && !view.mine} onClick={() => only("changes_requested")} />
+        <StatTile label="Approved" value={count("approved")} hint="Ready to merge" active={view.state === "approved" && !view.mine} onClick={() => only("approved")} />
+        <StatTile label="Merged" value={count("merged")} hint="Completed" active={view.state === "merged" && !view.mine} onClick={() => only("merged")} />
       </section>
 
-      <section aria-label="Filter reviews" className="mt-6 rounded-lg border bg-paper p-4 shadow-sheet">
+      <section aria-label="Filter reviews" className="mt-6 panel p-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Pick id="reviews-state" label="Status" value={view.state} onChange={(value) => set({ state: value })} allLabel="Any status" options={REVIEW_STATES.map((state) => ({ value: state, label: STATE_LABEL[state] }))} />
-          <Pick id="reviews-doc" label="Draft" value={view.doc} onChange={(value) => set({ doc: value, branch: undefined })} allLabel="All drafts" options={drafts.map((draft) => ({ value: draft.document.id, label: draft.document.title }))} />
-          <Pick id="reviews-branch" label="Branch" value={view.branch} onChange={(value) => set({ branch: value })} allLabel="Any branch" options={branchOptions} />
-          <Pick id="reviews-by" label="Requested by" value={view.by} onChange={(value) => set({ by: value })} allLabel="Anyone" options={people} />
+          <FilterSelect id="reviews-state" label="Status" value={view.state} onChange={(value) => set({ state: value })} allLabel="Any status" options={REVIEW_STATES.map((state) => ({ value: state, label: STATE_LABEL[state] }))} />
+          <FilterSelect id="reviews-doc" label="Draft" value={view.doc} onChange={(value) => set({ doc: value, branch: undefined })} allLabel="All drafts" options={drafts.map((draft) => ({ value: draft.document.id, label: draft.document.title }))} />
+          <FilterSelect id="reviews-branch" label="Branch" value={view.branch} onChange={(value) => set({ branch: value })} allLabel="Any branch" options={branchOptions} />
+          <FilterSelect id="reviews-by" label="Requested by" value={view.by} onChange={(value) => set({ by: value })} allLabel="Anyone" options={people} />
         </div>
         {active ? (
           <div className="mt-3 flex justify-end">

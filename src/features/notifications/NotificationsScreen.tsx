@@ -1,3 +1,4 @@
+import { SegmentedControl } from "@/components/data/SegmentedControl";
 import { ArrowRight, BellOff, CheckCheck, Inbox } from "lucide-react";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/data/badges";
@@ -15,7 +16,7 @@ function Row({ item, onRead }: { item: AppNotification; onRead: (id: string) => 
   const link = destinationFor(item.target);
   return (
     <li
-      className={cn("grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 px-5 py-4", !item.read && "bg-accent/30")}
+      className={cn("grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 px-4 py-3.5", !item.read && "bg-accent/35 shadow-[inset_2px_0_0_var(--color-brass)]")}
       aria-label={`${item.read ? "Read" : "Unread"}: ${item.title}`}
     >
       <span
@@ -73,7 +74,7 @@ export function NotificationsScreen({
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-6 py-10">
+    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:py-8">
       <PageHeader
         eyebrow="Your account"
         title="Notifications"
@@ -96,30 +97,23 @@ export function NotificationsScreen({
         </div>
       ) : (
         <>
-          <p className="mt-6 rounded-md border border-dashed bg-paper/60 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-6 rounded-md border bg-secondary/70 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
             Sample notifications. Nothing is delivered by email or pushed live: the list is read when
             the page opens, and read marks last until you reload.
           </p>
           <div className="mt-5 flex items-center justify-between gap-3">
-            <div role="group" aria-label="Show" className="inline-flex rounded-md border bg-paper p-0.5">
-              {(["all", "unread"] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={filter === value}
-                  onClick={() => onFilterChange(value)}
-                  className={cn(
-                    "rounded px-3 py-1.5 text-sm transition-colors",
-                    filter === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {value === "all" ? `All (${items.length})` : `Unread (${unread})`}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              label="Show"
+              value={filter}
+              onChange={onFilterChange}
+              options={[
+                { value: "all" as const, label: "All", count: items.length },
+                { value: "unread" as const, label: "Unread", count: unread },
+              ]}
+            />
           </div>
 
-          <div className="mt-4 overflow-hidden rounded-lg border bg-paper shadow-sheet">
+          <div className="mt-4 overflow-hidden panel">
             {status === "loading" && items.length === 0 ? (
               <ListSkeleton rows={4} />
             ) : status === "error" ? (

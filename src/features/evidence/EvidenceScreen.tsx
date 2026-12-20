@@ -1,3 +1,5 @@
+import { StatusBadge } from "@/components/data/badges";
+import { StatTile } from "@/components/data/StatTile";
 import { ChevronLeft, ChevronRight, FileSearch, ListChecks, PencilLine } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -31,36 +33,6 @@ const PAGE_SIZE = 10;
 export interface EvidenceView extends Filters {
   page?: number;
   entry?: string;
-}
-
-function Stat({
-  label,
-  value,
-  hint,
-  active,
-  onClick,
-}: {
-  label: string;
-  value: number;
-  hint: string;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "rounded-lg border bg-paper p-4 text-left shadow-sheet transition-colors hover:border-primary/40",
-        active && "border-primary/60 bg-accent/40",
-      )}
-    >
-      <span className="block text-xs text-muted-foreground">{label}</span>
-      <span className="mt-1 block font-serif text-3xl font-semibold tabular-nums">{value}</span>
-      <span className="mt-1 block text-xs text-muted-foreground">{hint}</span>
-    </button>
-  );
 }
 
 /**
@@ -128,7 +100,7 @@ export function EvidenceScreen({ view, onViewChange }: { view: EvidenceView; onV
   }
   if (!data) {
     return (
-      <div role="status" aria-label="Loading evidence" className="mx-auto w-full max-w-7xl space-y-5 px-6 py-8">
+      <div role="status" aria-label="Loading evidence" className="mx-auto w-full max-w-[88rem] space-y-5 px-4 py-6 sm:px-6 lg:py-8">
         <Skeleton className="h-8 w-56" />
         <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {Array.from({ length: 6 }, (_, index) => (
@@ -155,11 +127,11 @@ export function EvidenceScreen({ view, onViewChange }: { view: EvidenceView; onV
   ].map(([value, label]) => ({ value, label }));
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-8">
+    <div className="mx-auto w-full max-w-[88rem] px-4 py-6 sm:px-6 lg:py-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h2 className="text-2xl font-semibold">Evidence</h2>
-          <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
+          <h2 className="page-title">Evidence</h2>
+          <p className="lede mt-1">
             Key terms read from the case's files, each traced to the passage it came from. Extracted values, lawyers'
             corrections and partner approvals are kept apart.
           </p>
@@ -176,29 +148,29 @@ export function EvidenceScreen({ view, onViewChange }: { view: EvidenceView; onV
         ) : null}
       </header>
 
-      <section aria-label="Evidence summary" className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Stat label="All entries" value={stats.total} hint="Everything on record" active={Object.keys(filters).length === 0} onClick={() => setFilters({})} />
-        <Stat label="Extracted" value={stats.extracted} hint="Read from files" active={statusIs("extracted")} onClick={() => toggleStatus("extracted")} />
-        <Stat label="Corrected" value={stats.corrections} hint="Entered by lawyers" active={statusIs("correction")} onClick={() => toggleStatus("correction")} />
-        <Stat
+      <section aria-label="Evidence summary" className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <StatTile label="All entries" value={stats.total} hint="Everything on record" active={Object.keys(filters).length === 0} onClick={() => setFilters({})} />
+        <StatTile label="Extracted" value={stats.extracted} hint="Read from files" active={statusIs("extracted")} onClick={() => toggleStatus("extracted")} />
+        <StatTile label="Corrected" value={stats.corrections} hint="Entered by lawyers" active={statusIs("correction")} onClick={() => toggleStatus("correction")} />
+        <StatTile
           label="Awaiting approval"
           value={stats.pending}
           hint="Current, not approved"
           active={filters.approval === "pending"}
           onClick={() => setFilters(filters.approval === "pending" ? {} : { approval: "pending" })}
         />
-        <Stat
+        <StatTile
           label="Approved"
           value={stats.approved}
           hint="By a partner"
           active={filters.approval === "approved"}
           onClick={() => setFilters(filters.approval === "approved" ? {} : { approval: "approved" })}
         />
-        <Stat label="Needs attention" value={stats.attention} hint="Unknown, conflicting or outdated" active={statusIs("attention")} onClick={() => toggleStatus("attention")} />
+        <StatTile label="Needs attention" value={stats.attention} hint="Unknown, conflicting or outdated" active={statusIs("attention")} onClick={() => toggleStatus("attention")} />
       </section>
 
       {data.table.fields.length > 0 ? (
-        <section aria-label="Fields" className="mt-4 grid gap-3 md:grid-cols-3">
+        <section aria-label="Fields" className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {data.table.fields.map((field) => (
             <button
               key={field.field_key}
@@ -206,24 +178,17 @@ export function EvidenceScreen({ view, onViewChange }: { view: EvidenceView; onV
               onClick={() => setFilters(filters.field === field.field_key ? {} : { field: field.field_key, status: "current" })}
               aria-pressed={filters.field === field.field_key}
               className={cn(
-                "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border bg-paper px-4 py-3 text-left transition-colors hover:border-primary/40",
-                filters.field === field.field_key && "border-primary/60 bg-accent/40",
+                "panel grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3.5 py-2.5 text-left transition-colors hover:border-primary/45",
+                filters.field === field.field_key && "border-primary bg-accent/50 shadow-[inset_0_-2px_0_var(--color-primary)]",
               )}
             >
               <span className="min-w-0">
-                <span className="block truncate font-medium">{fieldLabel(field.field_key)}</span>
+                <span className="block font-medium break-words">{fieldLabel(field.field_key)}</span>
                 <span className="block text-xs text-muted-foreground">
                   {field.entries.length} {field.entries.length === 1 ? "entry" : "entries"}
                 </span>
               </span>
-              <span
-                className={cn(
-                  "rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
-                  field.status === "single" ? "border-success/25 bg-success-soft text-success" : "border-warning/25 bg-warning-soft text-warning",
-                )}
-              >
-                {FIELD_STATUS_LABEL[field.status]}
-              </span>
+              <StatusBadge tone={field.status === "single" ? "success" : "warning"}>{FIELD_STATUS_LABEL[field.status]}</StatusBadge>
             </button>
           ))}
         </section>

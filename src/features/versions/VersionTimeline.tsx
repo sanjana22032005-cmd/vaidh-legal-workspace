@@ -53,7 +53,7 @@ export function VersionTimeline({
                 onClick={() => onSelect(revision.id)}
                 aria-current={selected ? "true" : undefined}
                 className={cn(
-                  "block w-full rounded-lg border bg-card px-3.5 py-3 text-left shadow-sheet transition-colors hover:border-foreground/30",
+                  "block w-full panel px-3.5 py-3 text-left transition-colors hover:border-foreground/30",
                   selected && "border-primary ring-1 ring-primary",
                 )}
               >

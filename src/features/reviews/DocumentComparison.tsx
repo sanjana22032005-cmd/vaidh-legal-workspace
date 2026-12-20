@@ -276,7 +276,7 @@ export function DocumentComparison({
         </div>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-lg border bg-paper shadow-sheet">
+      <div className="mt-4 overflow-hidden panel">
         <div className="grid gap-4 border-b bg-secondary/40 px-4 py-3 md:grid-cols-2 md:gap-6">
           <VersionHeading caseId={caseId} docId={docId} label={fromLabel} revision={from} />
           <VersionHeading caseId={caseId} docId={docId} label={toLabel} revision={to} />

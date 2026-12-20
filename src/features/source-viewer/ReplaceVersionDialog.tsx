@@ -89,7 +89,7 @@ export function ReplaceVersionDialog({
     <Dialog open={open} onOpenChange={(next) => (replace.pending ? undefined : onOpenChange(next))}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-2xl">Upload version {nextNo}</DialogTitle>
+          <DialogTitle>Upload version {nextNo}</DialogTitle>
           <DialogDescription>
             This becomes the current version of “{latest.display_name}”. Version{" "}
             {latest.revision_no} is kept, stays readable and is labelled “Older version”.

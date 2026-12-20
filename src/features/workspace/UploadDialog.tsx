@@ -103,7 +103,7 @@ export function UploadDialog({
     <Dialog open={open} onOpenChange={(next) => (upload.pending ? undefined : onOpenChange(next))}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-2xl">Upload a source file</DialogTitle>
+          <DialogTitle>Upload a source file</DialogTitle>
           <DialogDescription>
             Source files are kept exactly as uploaded. To change one later, upload a new version of
             it.

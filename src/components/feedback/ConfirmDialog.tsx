@@ -1,3 +1,4 @@
+import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   AlertDialog,
@@ -44,13 +45,20 @@ export function ConfirmDialog({
           <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
             disabled={pending}
+            aria-busy={pending}
             className={destructive ? buttonVariants({ variant: "destructive" }) : undefined}
             onClick={(event) => {
               event.preventDefault();
               onConfirm();
             }}
           >
-            {pending ? "Working…" : confirmLabel}
+            {pending ? (
+              <>
+                <Loader2 className="animate-spin" aria-hidden /> Working…
+              </>
+            ) : (
+              confirmLabel
+            )}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

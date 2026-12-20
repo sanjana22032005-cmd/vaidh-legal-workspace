@@ -7,7 +7,7 @@ import { fileTypeLabel, formatBytes, formatDate } from "@/lib/format";
 // Phone: icon, name and arrow on the first line, markers and details beneath the name.
 // Wider screens: one line, with the arrow last.
 const ROW =
-  "group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-5 py-4 transition-colors hover:bg-accent/50 md:flex";
+  "group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3 transition-colors hover:bg-accent/50 md:flex";
 const NAME = "min-w-0 md:flex-1";
 const MARKERS = "col-start-2 flex flex-wrap items-center gap-1.5 md:shrink-0";
 const META = "col-start-2 min-w-0 text-xs text-muted-foreground md:w-44 md:shrink-0";

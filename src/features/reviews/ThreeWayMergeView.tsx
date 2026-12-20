@@ -336,7 +336,7 @@ export function ThreeWayMergeView({
             The server produces the combined text once every conflict has a decision. Until then there is nothing to approve.
           </p>
         ) : showResult ? (
-          <div className="mt-2 space-y-3 rounded-lg border bg-paper p-5 shadow-sheet">
+          <div className="mt-2 space-y-3 panel p-5">
             {result.map((block) => (
               <p key={block.block_id} className={cn("doc-text break-words", block.type === "heading" && "font-semibold", block.type === "list_item" && "pl-5")}>
                 {blockText(block) || "\u00a0"}

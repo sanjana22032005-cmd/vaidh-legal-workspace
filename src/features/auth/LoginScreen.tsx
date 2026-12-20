@@ -1,4 +1,4 @@
-import { ServerCrash } from "lucide-react";
+import { FileText, GitBranch, ServerCrash, ShieldCheck } from "lucide-react";
 import { BrandMark, Wordmark } from "@/components/layout/Brand";
 import { api } from "@/lib/api";
 import { useAsync } from "@/lib/hooks/useAsync";
@@ -10,24 +10,33 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: () => void }) {
 
   return (
     <div className="grid min-h-screen bg-background lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-primary p-12 text-primary-foreground lg:flex">
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-sidebar p-12 text-sidebar-foreground lg:flex">
         <div className="flex items-center gap-3">
-          <BrandMark className="size-9 [&_rect:first-child]:fill-primary-foreground [&_path]:fill-primary" />
-          <Wordmark className="text-2xl" />
+          <BrandMark tone="inverse" className="size-9" />
+          <Wordmark className="text-2xl text-sidebar-accent-foreground" />
         </div>
         <div className="max-w-md">
-          <p className="font-serif text-4xl leading-[1.15] font-medium">
+          <p className="eyebrow text-sidebar-muted">Legal workspace</p>
+          <p className="mt-4 font-serif text-[2.125rem] leading-[1.18] font-medium text-sidebar-accent-foreground">
             Every clause accounted for. Every change attributable.
           </p>
-          <div aria-hidden className="mt-8 h-px w-16 bg-brass" />
-          <p className="mt-6 text-sm leading-relaxed text-primary-foreground/75">
-            Case files, collaborative drafting, evidence review and partner approvals in one
-            workspace.
-          </p>
+          <div aria-hidden className="mt-7 h-px w-16 bg-brass" />
+          <ul className="mt-7 space-y-3 text-sm leading-relaxed text-sidebar-foreground/85">
+            <li className="flex gap-3">
+              <FileText className="mt-0.5 size-4 shrink-0 text-brass" aria-hidden />
+              Case files and drafts kept together, each version on record.
+            </li>
+            <li className="flex gap-3">
+              <GitBranch className="mt-0.5 size-4 shrink-0 text-brass" aria-hidden />
+              Parallel drafting on branches, reviewed before anything is merged.
+            </li>
+            <li className="flex gap-3">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brass" aria-hidden />
+              Evidence traced to its source and approved by a partner.
+            </li>
+          </ul>
         </div>
-        <p className="text-xs text-primary-foreground/60">
-          Access is limited to the cases you are a member of.
-        </p>
+        <p className="text-xs text-sidebar-muted">Access is limited to the cases you are a member of.</p>
       </aside>
 
       <main className="flex items-center justify-center px-6 py-12">
@@ -36,8 +45,8 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: () => void }) {
             <BrandMark />
             <Wordmark />
           </div>
-          <h1 className="text-3xl font-semibold">Sign in</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <h1 className="text-[1.75rem] leading-tight font-semibold">Sign in to Vaidh</h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">
             Use your firm email address and password.
           </p>
 

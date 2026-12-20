@@ -112,7 +112,7 @@ export function RestoreDialog({
     <Dialog open={open} onOpenChange={(next) => (!next && !restore.pending ? onClose() : undefined)}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-2xl">Restore {revision ? versionName(revision).toLowerCase() : "version"}</DialogTitle>
+          <DialogTitle>Restore {revision ? versionName(revision).toLowerCase() : "version"}</DialogTitle>
           <DialogDescription>
             This adds a new version to the branch with the text of {revision ? versionName(revision).toLowerCase() : "this version"}.
             Nothing is deleted: every existing version stays in the history exactly as it is.

@@ -87,7 +87,7 @@ export function SourceViewerScreen({
       <div
         role="status"
         aria-label="Loading file"
-        className="mx-auto w-full max-w-6xl space-y-4 px-6 py-8"
+        className="mx-auto w-full max-w-[88rem] space-y-4 px-4 py-6 sm:px-6 lg:py-8"
       >
         <Skeleton className="h-4 w-24" />
         <Skeleton className="h-8 w-72 max-w-full" />
@@ -117,12 +117,12 @@ export function SourceViewerScreen({
   const active = tabs.some((t) => t.id === view) && view ? view : pdf ? "preview" : "text";
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-6 py-8">
+    <div className="mx-auto w-full max-w-[88rem] px-4 py-6 sm:px-6 lg:py-8">
       {back}
 
       <header className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
-          <h2 className="truncate text-2xl font-semibold">{file.display_name}</h2>
+          <h2 className="truncate page-title">{file.display_name}</h2>
           <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
             {file.original_filename}
           </p>
