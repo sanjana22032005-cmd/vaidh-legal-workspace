@@ -11,6 +11,7 @@ import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
 import { Placeholder, UndoRedo } from "@tiptap/extensions";
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { uuid } from "@/lib/ids";
 import { LIST_BULLET, NODE_HEADING, NODE_LIST_ITEM, NODE_PARAGRAPH } from "@/lib/sync/blocks";
 
@@ -64,6 +65,54 @@ const BlockIdentity = Extension.create({
             }
           });
           return tr;
+        },
+      }),
+    ];
+  },
+});
+
+/** Which paragraphs carry open comments, and which one the selected comment belongs to. */
+export interface CommentMarksState {
+  counts: Record<string, number>;
+  active: string | null;
+}
+
+export const commentMarksKey = new PluginKey<CommentMarksState>("commentMarks");
+
+/** Marks paragraphs that have open comments. Decoration only: the document is not changed. */
+const CommentMarks = Extension.create({
+  name: "commentMarks",
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<CommentMarksState>({
+        key: commentMarksKey,
+        state: {
+          init: () => ({ counts: {}, active: null }),
+          apply: (tr, value) => (tr.getMeta(commentMarksKey) as CommentMarksState | undefined) ?? value,
+        },
+        props: {
+          decorations(state) {
+            const marks = commentMarksKey.getState(state);
+            if (!marks) return null;
+            const decorations: Decoration[] = [];
+            state.doc.forEach((node, pos) => {
+              const id = node.attrs["blockId"] as string | null;
+              if (!id) return;
+              const count = marks.counts[id] ?? 0;
+              const active = marks.active === id;
+              if (count === 0 && !active) return;
+              decorations.push(
+                Decoration.node(pos, pos + node.nodeSize, {
+                  ...(count > 0
+                    ? { "data-comments": String(count), title: count === 1 ? "1 open comment" : `${count} open comments` }
+                    : {}),
+                  ...(active ? { "data-comment-active": "true" } : {}),
+                }),
+              );
+            });
+            return DecorationSet.create(state.doc, decorations);
+          },
         },
       }),
     ];
@@ -146,5 +195,6 @@ export function editorExtensions(placeholder: string): Extensions {
     UndoRedo,
     Placeholder.configure({ placeholder }),
     BlockIdentity,
+    CommentMarks,
   ];
 }

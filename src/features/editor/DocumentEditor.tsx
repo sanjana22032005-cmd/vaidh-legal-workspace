@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { Bold, Italic, List, ListOrdered, Redo2, Undo2 } from "lucide-react";
-import { forwardRef, useImperativeHandle, useMemo, useRef, type ReactNode } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, type ReactNode } from "react";
 import type { Block } from "@/lib/api";
 import {
   LIST_BULLET,
@@ -14,13 +14,52 @@ import {
   type DocNode,
 } from "@/lib/sync/blocks";
 import { cn } from "@/lib/utils";
-import { editorExtensions } from "./extensions";
+import { commentMarksKey, editorExtensions, type CommentMarksState } from "./extensions";
 
 export interface DocumentEditorHandle {
   /** Replaces the content (other people's changes), keeping the cursor in its block. */
   setBlocks(blocks: Block[]): void;
   /** Scrolls a block into view and marks it briefly. */
   showBlock(blockId: string): void;
+}
+
+/** The paragraph the reader last clicked in, with the passage they selected inside it, if any. */
+export interface BlockAnchor {
+  blockId: string;
+  /** The paragraph's text as shown. */
+  text: string;
+  /** Offsets into `text`; equal when nothing is selected. */
+  start: number;
+  end: number;
+}
+
+function blockElement(node: Node | null, root: HTMLElement): HTMLElement | null {
+  const element = node instanceof HTMLElement ? node : (node?.parentElement ?? null);
+  const block = element?.closest<HTMLElement>("[data-block-id]") ?? null;
+  return block && root.contains(block) ? block : null;
+}
+
+function offsetIn(block: HTMLElement, container: Node, offset: number): number {
+  const range = document.createRange();
+  range.selectNodeContents(block);
+  range.setEnd(container, offset);
+  return range.toString().length;
+}
+
+/** Reads the browser selection, so it works the same in a read-only draft. */
+function readAnchor(root: HTMLElement): BlockAnchor | null {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return null;
+  const range = selection.getRangeAt(0);
+  const block = blockElement(range.startContainer, root);
+  const blockId = block?.dataset["blockId"];
+  if (!block || !blockId) return null;
+  const text = block.textContent ?? "";
+  const start = offsetIn(block, range.startContainer, range.startOffset);
+  // A selection that runs into another paragraph counts as the first paragraph only.
+  const sameBlock = blockElement(range.endContainer, root) === block;
+  const end = sameBlock ? offsetIn(block, range.endContainer, range.endOffset) : start;
+  return { blockId, text, start, end: Math.max(start, end) };
 }
 
 function ToolButton({
@@ -128,10 +167,21 @@ function Toolbar({ editor }: { editor: Editor }) {
  */
 export const DocumentEditor = forwardRef<
   DocumentEditorHandle,
-  { initialBlocks: Block[]; editable: boolean; onChange: (blocks: Block[]) => void }
->(function DocumentEditor({ initialBlocks, editable, onChange }, ref) {
+  {
+    initialBlocks: Block[];
+    editable: boolean;
+    onChange: (blocks: Block[]) => void;
+    /** Paragraphs with open comments, and the paragraph of the selected comment. */
+    commentMarks?: CommentMarksState;
+    /** Called when the reader clicks in a paragraph or selects a passage. */
+    onAnchorChange?: (anchor: BlockAnchor) => void;
+    label?: string;
+  }
+>(function DocumentEditor({ initialBlocks, editable, onChange, commentMarks, onAnchorChange, label = "Draft text" }, ref) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onAnchorRef = useRef(onAnchorChange);
+  onAnchorRef.current = onAnchorChange;
   // The first content only; later content arrives through setBlocks.
   const initial = useRef(initialBlocks);
   const extensions = useMemo(() => editorExtensions("Start writing the draft…"), []);
@@ -147,7 +197,7 @@ export const DocumentEditor = forwardRef<
           class: "vaidh-doc min-h-[60vh] px-6 py-10 sm:px-14 sm:py-14",
           role: "textbox",
           "aria-multiline": "true",
-          "aria-label": "Draft text",
+          "aria-label": label,
         },
       },
       onUpdate: ({ editor: e }) => onChangeRef.current(docToBlocks(e.getJSON() as DocNode)),
@@ -156,6 +206,23 @@ export const DocumentEditor = forwardRef<
   );
 
   if (editor && editor.isEditable !== editable) editor.setEditable(editable, false);
+
+  useEffect(() => {
+    if (!editor || !commentMarks) return;
+    editor.view.dispatch(editor.state.tr.setMeta(commentMarksKey, commentMarks));
+  }, [editor, commentMarks]);
+
+  useEffect(() => {
+    if (!editor) return;
+    const root = editor.view.dom;
+    // A selection elsewhere on the page (the comment box, a button) keeps the last paragraph.
+    const onSelection = () => {
+      const anchor = readAnchor(root);
+      if (anchor) onAnchorRef.current?.(anchor);
+    };
+    document.addEventListener("selectionchange", onSelection);
+    return () => document.removeEventListener("selectionchange", onSelection);
+  }, [editor]);
 
   useImperativeHandle(
     ref,

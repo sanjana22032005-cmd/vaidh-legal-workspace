@@ -31,7 +31,7 @@ use the editor.
 
 ## Vaidh frontend rules
 
-- Source of truth: `docs/specs/` (architecture, schema, API contracts, frontend plan). Never add an endpoint, field, error code or business rule that is not in them. Why: the FastAPI backend is built separately against the same documents.
+- Source of truth: `docs/specs/` (architecture, schema, API contracts, frontend plan, and `openapi.json` for paths and request/response shapes). Never add an endpoint, field, error code or business rule that is not in them. Why: the FastAPI backend is built separately against the same documents.
 - Client-side SPA only: no `createServerFn`, no `src/routes/api/`, no loaders that fetch data, no Lovable Cloud/Supabase/Firebase, no secrets in the frontend. Why: the backend, database and auth already exist elsewhere.
 - No TanStack Query for app data; load with `lib/hooks/useAsync` and `useMutation`. Why: the architecture removes it from scope.
 - Layers: `src/routes/` files are thin and are the only router-specific code, plus `components/nav/AppLink.tsx`. `features/`, `lib/` and other components link through `<AppLink dest>` and take navigation callbacks as props. Why: a later move to Next.js rewrites only those files.

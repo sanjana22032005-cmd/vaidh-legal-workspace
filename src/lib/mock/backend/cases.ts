@@ -3,7 +3,7 @@ import type { CaseSummary } from "@/lib/api/types";
 import { uuid } from "@/lib/ids";
 import type { CaseRecord } from "../fixtures";
 import { ROLE_PERMISSIONS } from "./permissions";
-import { activeMembership, delay, fail, getState, requireCsrf, requireUser } from "./state";
+import { activeMembership, delay, fail, getState, mockNow, requireCsrf, requireUser } from "./state";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -68,7 +68,7 @@ export const mockCasesApi: CasesApi = {
     if (s.cases.some((c) => c.firm_id === user.firm_id && c.external_ref === external_ref)) {
       fail(409, "name_conflict", "external_ref is already used in this firm.");
     }
-    const now = new Date().toISOString();
+    const now = mockNow();
     const record: CaseRecord = {
       id: uuid(),
       firm_id: user.firm_id,

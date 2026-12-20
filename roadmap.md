@@ -4,14 +4,16 @@ Stages follow `docs/specs/VAIDH_FRONTEND_PLAN.md` §4. Each waits for the user's
 
 - [x] Stage 1: Foundation (shell, routes, API layer, mock, login, session guard, dashboard, create case)
 - [x] Stage 2: Case workspace and sources (W1, W2, S1–S6, PDF.js preview)
-- [x] Stage 3: Document editor (TipTap, block IDs, working copy over REST with 2-second polling, save version, edit conflicts, read-only mode, offline queue, new draft; D1, D2, B1, B3–B8). Waiting for the user's review before Stage 4
-- [ ] Stage 4: Revision history and branch management, comments (B2, D3–D5, X1, RS1, CM1–CM3)
+- [x] Stage 3: Document editor (TipTap, block IDs, working copy over REST with 2-second polling, save version, edit conflicts, read-only mode, offline queue, new draft; D1, D2, B1, B3–B8)
+- [x] Stage 4: Version history page (timeline D3, version viewer D4, DOCX export D5, comparison X1, restore RS1), branches (list, create B2, guarded switching), comments in the editor (CM1–CM3: threads, replies, resolve/reopen, paragraph markers). Shapes follow docs/specs/openapi.json. Waiting for the user's review before Stage 5
 - [ ] Stage 5: Evidence extraction and review (E1–E5)
 - [ ] Stage 6: Comparison, three-way merge preview, review requests, partner approval and merge (V1–V9, X2–X4)
 - [ ] Stage 7: Case members and invitations (/invite?token=…), case settings, audit log (M1–M4, I1–I4, C4, AU1)
 - [ ] Stage 8: AI assistance panel as a clearly labelled placeholder only (AI1–AI12 are not implemented in the backend; no mock AI presented as real)
 - [ ] Live collaboration and presence over WebSocket. Endpoint, event names and close codes are in docs/specs/WEBSOCKET_NOTES.md; message payloads are still not specified, so ask for them before building
 - [ ] User settings and notifications (requested 20 Dec). The contracts have no endpoints for either (no profile, password change or notification API), so ask what these screens should show before building
+
+The user will send the complete backend and frontend ZIP (OpenAPI and backend documentation) before Stage 8; until then everything runs on the isolated sample services.
 
 The user wants the whole frontend finished before backend integration, one stage per approval: after each stage report pages, components, routes, tests and outstanding issues, then wait. By the end every navigation item must lead to a working page, with no blank pages or dead buttons.
 
@@ -23,6 +25,15 @@ The user wants the whole frontend finished before backend integration, one stage
 - S5: is `heading_path` ever null, and is there a way to tell a heading passage from body text?
 - S6: are there `match` / `verdict` values other than `exact | similar` and `valid | needs_review`?
 - WebSocket message payloads (see docs/specs/WEBSOCKET_NOTES.md).
+- Comments: when does `anchor_status` become `passage_unresolved`? The sample service uses it when the paragraph is still there but the quoted passage is no longer in it.
+- Comments: who is the author of a comment a merge carries over (sample data: the original author)? Must `anchor_revision_id` be a version the branch is built on (sample service: yes, else 404)?
+- Comments have no live event in the WebSocket list; the panel refreshes every 15 seconds.
+- B2: what is the "name format" behind the 422? The sample service checks 1–120 characters only.
+- RS1 `already_current`: same revision only, or same content (sample service: either)?
+- X1: can one change be both `modified` and carry `moved`? The screen shows both when it does.
+- B8: OpenAPI types `applied_version` as an integer; what is returned when "theirs" is kept and nothing is applied?
+- OpenAPI gives no response schema for D1, B2, B4, CM2, RS1 and D5; those shapes come from the API contracts document.
+- D5: the download name is built in the app (title and version number), not read from `Content-Disposition`.
 
 ## Google sign-in (requested 20 Dec)
 

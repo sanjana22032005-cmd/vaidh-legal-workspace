@@ -5,11 +5,14 @@ import {
   CloudOff,
   Eye,
   GitBranch,
+  GitBranchPlus,
+  History,
   Loader2,
+  MessageSquarePlus,
   Save,
   ShieldAlert,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { RoleBadge, StatusBadge } from "@/components/data/badges";
 import { ErrorState, NotFoundScreen } from "@/components/feedback/states";
@@ -18,12 +21,15 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/features/auth/session";
+import { CreateBranchDialog } from "@/features/branches/CreateBranchDialog";
+import { SwitchBranchDialog } from "@/features/branches/SwitchBranchDialog";
 import { useCan, useCase } from "@/features/cases/CaseLayout";
+import { CommentsPanel } from "@/features/comments/CommentsPanel";
 import { api, hasCode, type Branch, type BranchRef, type DocumentDetail } from "@/lib/api";
 import { useAsync } from "@/lib/hooks/useAsync";
 import type { SyncClient, SyncSnapshot } from "@/lib/sync/client";
 import { cn } from "@/lib/utils";
-import { DocumentEditor, type DocumentEditorHandle } from "./DocumentEditor";
+import { DocumentEditor, type BlockAnchor, type DocumentEditorHandle } from "./DocumentEditor";
 import { EditConflictsPanel } from "./EditConflictsPanel";
 import { SaveVersionDialog } from "./SaveVersionDialog";
 import { useBranchSync } from "./useBranchSync";
@@ -102,17 +108,33 @@ function BranchEditor({
   branchRef,
   client,
   snapshot,
+  switchTo,
+  onSwitchDone,
 }: {
   detail: DocumentDetail;
   branch: Branch;
   branchRef: BranchRef;
   client: SyncClient;
   snapshot: SyncSnapshot;
+  /** The branch the reader asked to open while this one has changes not in a saved version. */
+  switchTo: Branch | null;
+  onSwitchDone: (go: boolean) => void;
 }) {
   const me = useMe();
   const canEdit = useCan("doc.edit");
+  const canComment = useCan("doc.comment");
   const editorRef = useRef<DocumentEditorHandle>(null);
   const [saveOpen, setSaveOpen] = useState(false);
+  /** Set while "Save a version first" is in progress: switch once the version is saved. */
+  const [switchAfterSave, setSwitchAfterSave] = useState(false);
+  const [anchor, setAnchor] = useState<BlockAnchor | null>(null);
+  const [composeRequest, setComposeRequest] = useState(0);
+  const [marks, setMarks] = useState<{ counts: Record<string, number>; active: string | null }>({ counts: {}, active: null });
+  const onMarks = useCallback(
+    (counts: Record<string, number>, active: string | null) => setMarks({ counts, active }),
+    [],
+  );
+  const getBlocks = useCallback(() => client.getBlocks(), [client]);
   const [conflictCount, setConflictCount] = useState(0);
   const [resolvedCount, setResolvedCount] = useState(0);
 
@@ -205,13 +227,32 @@ function BranchEditor({
                 {snapshot.dirty ? "Changes since the last saved version" : "Matches the last saved version"}
               </StatusBadge>
             </div>
-            {canEdit && editable ? (
-              <Button onClick={() => setSaveOpen(true)} disabled={!snapshot.dirty && snapshot.sync === "saved"}>
-                <Save aria-hidden /> Save version
-              </Button>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              {canComment ? (
+                <Button
+                  variant="outline"
+                  disabled={!anchor}
+                  title={anchor ? undefined : "Click a paragraph or select a passage first"}
+                  onClick={() => setComposeRequest((n) => n + 1)}
+                >
+                  <MessageSquarePlus aria-hidden /> Comment
+                </Button>
+              ) : null}
+              {canEdit && editable ? (
+                <Button onClick={() => setSaveOpen(true)} disabled={!snapshot.dirty && snapshot.sync === "saved"}>
+                  <Save aria-hidden /> Save version
+                </Button>
+              ) : null}
+            </div>
           </div>
-          <DocumentEditor ref={editorRef} initialBlocks={client.getBlocks()} editable={editable} onChange={onChange} />
+          <DocumentEditor
+            ref={editorRef}
+            initialBlocks={client.getBlocks()}
+            editable={editable}
+            onChange={onChange}
+            commentMarks={marks}
+            onAnchorChange={setAnchor}
+          />
         </div>
 
         <aside className="space-y-6">
@@ -223,6 +264,18 @@ function BranchEditor({
             onShowBlock={showBlock}
             onResolved={onResolved}
             onCount={setConflictCount}
+          />
+          <CommentsPanel
+            branchRef={branchRef}
+            caseId={branchRef.caseId}
+            headRevisionId={live.head_revision_id}
+            canComment={canComment}
+            canSave={canEdit && editable}
+            getBlocks={getBlocks}
+            anchor={anchor}
+            composeRequest={composeRequest}
+            onShowBlock={showBlock}
+            onMarks={onMarks}
           />
           <section aria-label="About this draft">
             <h3 className="eyebrow">About this draft</h3>
@@ -262,7 +315,10 @@ function BranchEditor({
           branchName={live.name}
           headVersion={live.head_version}
           open={saveOpen}
-          onOpenChange={setSaveOpen}
+          onOpenChange={(next) => {
+            setSaveOpen(next);
+            if (!next) setSwitchAfterSave(false);
+          }}
           beforeSave={() => client.flush()}
           onOutdated={onOutdated}
           onSaved={(result) => {
@@ -275,9 +331,26 @@ function BranchEditor({
               });
             }
             void client.refresh();
+            if (switchAfterSave) {
+              setSwitchAfterSave(false);
+              onSwitchDone(true);
+            }
           }}
         />
       ) : null}
+      <SwitchBranchDialog
+        open={switchTo !== null && !saveOpen}
+        fromName={live.name}
+        toName={switchTo?.name ?? ""}
+        canSave={canEdit && editable}
+        flush={() => client.flush()}
+        onStay={() => onSwitchDone(false)}
+        onSwitch={() => onSwitchDone(true)}
+        onSaveFirst={() => {
+          setSwitchAfterSave(true);
+          setSaveOpen(true);
+        }}
+      />
     </>
   );
 }
@@ -298,9 +371,18 @@ export function DocumentEditorScreen({
   const { detail: caseDetail } = useCase();
   const caseId = caseDetail.id;
   const me = useMe();
+  const canEdit = useCan("doc.edit");
   const document = useAsync((signal) => api.documents.get(caseId, docId, { signal }), [caseId, docId]);
+  /** Branches created here since the draft was loaded. */
+  const [created, setCreated] = useState<Branch[]>([]);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [switchTo, setSwitchTo] = useState<string | null>(null);
 
-  const branches = document.data?.branches ?? [];
+  const loaded = document.data?.branches;
+  const branches = useMemo(
+    () => [...(loaded ?? []), ...created.filter((b) => b.document_id === docId && !(loaded ?? []).some((l) => l.id === b.id))],
+    [loaded, created, docId],
+  );
   const branch = branches.find((b) => b.id === branchId) ?? (branchId ? undefined : branches.find((b) => b.is_default) ?? branches[0]);
   // The hook needs a branch on every render; an empty ID never reaches the server (see below).
   const sync = useBranchSyncWhen(branch ? { caseId, documentId: docId, branchId: branch.id } : null, me.user.id);
@@ -332,6 +414,17 @@ export function DocumentEditorScreen({
 
   const { client, snapshot } = sync;
   const branchRef = { caseId, documentId: docId, branchId: branch.id };
+  const live = snapshot?.branch ?? branch;
+  const ready = snapshot?.phase === "ready";
+
+  // The working copy stays on the server, but changes that are not in a saved version are
+  // not in the history: say so before leaving the branch.
+  function requestBranch(next: string) {
+    if (next === branch?.id) return;
+    const unsaved = ready && !snapshot.stopped && (snapshot.sync !== "saved" || (snapshot.dirty && snapshot.mode === "edit"));
+    if (unsaved) setSwitchTo(next);
+    else onBranchChange(next);
+  }
 
   return (
     <div className="mx-auto w-full max-w-7xl px-6 py-8">
@@ -341,10 +434,10 @@ export function DocumentEditorScreen({
           <p className="eyebrow">Draft</p>
           <h2 className="mt-1 text-2xl font-semibold break-words">{document.data.document.title}</h2>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <GitBranch className="size-4 text-muted-foreground" aria-hidden />
-          <Select value={branch.id} onValueChange={onBranchChange}>
-            <SelectTrigger className="h-9 w-64 bg-paper font-mono text-xs" aria-label="Branch">
+          <Select value={branch.id} onValueChange={requestBranch}>
+            <SelectTrigger className="h-9 w-60 bg-paper font-mono text-xs" aria-label="Branch">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -355,6 +448,16 @@ export function DocumentEditorScreen({
               ))}
             </SelectContent>
           </Select>
+          {canEdit ? (
+            <Button variant="outline" onClick={() => setCreateOpen(true)}>
+              <GitBranchPlus aria-hidden /> New branch
+            </Button>
+          ) : null}
+          <Button variant="outline" asChild>
+            <AppLink dest={{ to: "history", caseId, docId, branch: branch.id }}>
+              <History aria-hidden /> Version history
+            </AppLink>
+          </Button>
         </div>
       </header>
 
@@ -378,8 +481,36 @@ export function DocumentEditorScreen({
           branchRef={branchRef}
           client={client}
           snapshot={snapshot}
+          switchTo={branches.find((b) => b.id === switchTo) ?? null}
+          onSwitchDone={(go) => {
+            const next = switchTo;
+            setSwitchTo(null);
+            if (go && next) onBranchChange(next);
+          }}
         />
       )}
+
+      {canEdit ? (
+        <CreateBranchDialog
+          caseId={caseId}
+          docId={docId}
+          open={createOpen}
+          onOpenChange={setCreateOpen}
+          starts={[{ revisionId: live.head_revision_id, label: `The last saved version of ${live.name}` }]}
+          defaultStart={live.head_revision_id}
+          note={
+            live.dirty
+              ? `${live.name} has changes since its last saved version. They are not carried into the new branch; save a version first if you want them.`
+              : undefined
+          }
+          onCreated={(next) => {
+            setCreated((list) => [...list, next]);
+            setCreateOpen(false);
+            toast.success(`Branch ${next.name} created`, { description: "You are now working on the new branch." });
+            requestBranch(next.id);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

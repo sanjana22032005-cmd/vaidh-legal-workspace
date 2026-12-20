@@ -3,10 +3,22 @@
  * Both implementations (real/ and lib/mock/backend) satisfy this interface, and the
  * rest of the app depends on nothing else.
  *
- * Built so far: A1–A3, C1–C3, H1 (Stage 1); W1, W2, S1–S6 (Stage 2); D1, D2, B1, B3–B8 (Stage 3). Each later stage adds its group here
+ * Built so far: A1–A3, C1–C3, H1 (Stage 1); W1, W2, S1–S6 (Stage 2); D1, D2, B1, B3–B8 (Stage 3); D3–D5, X1, B2, RS1, CM1–CM3 (Stage 4). Each later stage adds its group here
  * before any screen uses it. No method may exist without an endpoint in the contracts.
  */
 import type {
+  Comment,
+  CommentStatus,
+  CommentsQuery,
+  CreateBranchRequest,
+  CreateCommentRequest,
+  DiffResponse,
+  RestoreRevisionRequest,
+  RestoreRevisionResponse,
+  Revision,
+  RevisionExport,
+  VersionTimelineItem,
+  VersionsQuery,
   BranchDetail,
   Branch,
   CreateDocumentRequest,
@@ -143,11 +155,33 @@ export interface DocumentsApi {
   create(caseId: Uuid, body: CreateDocumentRequest, options: IdempotentOptions): Promise<CreateDocumentResponse>;
   /** D2 · GET {DOC} (case.read) */
   get(caseId: Uuid, documentId: Uuid, options?: CallOptions): Promise<DocumentDetail>;
+  /** D3 · GET {DOC}/versions (case.read) */
+  versions(
+    caseId: Uuid,
+    documentId: Uuid,
+    query?: VersionsQuery,
+    options?: CallOptions,
+  ): Promise<Page<VersionTimelineItem>>;
+  /** D4 · GET {DOC}/revisions/{revision_id} (case.read) */
+  revision(caseId: Uuid, documentId: Uuid, revisionId: Uuid, options?: CallOptions): Promise<Revision>;
+  /** D5 · GET {DOC}/revisions/{revision_id}/export?format=docx (case.read) */
+  exportRevision(caseId: Uuid, documentId: Uuid, revisionId: Uuid, options?: CallOptions): Promise<RevisionExport>;
+  /** X1 · GET {DOC}/diff?from=&to= (case.read) */
+  diff(
+    caseId: Uuid,
+    documentId: Uuid,
+    query: { from: Uuid; to: Uuid },
+    options?: CallOptions,
+  ): Promise<DiffResponse>;
 }
 
 export interface BranchesApi {
   /** B1 · GET {DOC}/branches (case.read) */
   list(caseId: Uuid, documentId: Uuid, options?: CallOptions): Promise<{ items: Branch[] }>;
+  /** B2 · POST {DOC}/branches (doc.edit, Idempotency-Key) */
+  create(caseId: Uuid, documentId: Uuid, body: CreateBranchRequest, options: IdempotentOptions): Promise<Branch>;
+  /** RS1 · POST {BR}/restore (doc.edit, Idempotency-Key) */
+  restore(ref: BranchRef, body: RestoreRevisionRequest, options: IdempotentOptions): Promise<RestoreRevisionResponse>;
   /** B3 · GET {BR} (case.read) */
   get(ref: BranchRef, options?: CallOptions): Promise<BranchDetail>;
   /** B4 · POST {BR}/revisions: save version (doc.edit, Idempotency-Key) */
@@ -171,6 +205,15 @@ export interface BranchesApi {
   ): Promise<ResolveEditConflictResponse>;
 }
 
+export interface CommentsApi {
+  /** CM1 · GET {BR}/comments (case.read) */
+  list(ref: BranchRef, query?: CommentsQuery, options?: CallOptions): Promise<{ items: Comment[] }>;
+  /** CM2 · POST {BR}/comments (doc.comment, Idempotency-Key) */
+  create(ref: BranchRef, body: CreateCommentRequest, options: IdempotentOptions): Promise<Comment>;
+  /** CM3 · PATCH {BR}/comments/{comment_id} (doc.comment) */
+  setStatus(ref: BranchRef, commentId: Uuid, status: CommentStatus, options?: CallOptions): Promise<Comment>;
+}
+
 export interface SystemApi {
   /** H1 · GET /health */
   health(options?: CallOptions): Promise<HealthResponse>;
@@ -183,5 +226,6 @@ export interface VaidhApi {
   sources: SourcesApi;
   documents: DocumentsApi;
   branches: BranchesApi;
+  comments: CommentsApi;
   system: SystemApi;
 }

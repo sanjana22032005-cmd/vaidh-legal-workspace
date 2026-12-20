@@ -307,6 +307,35 @@
   height: 0;
   pointer-events: none;
 }
+/* A paragraph with open comments: a tint and the number of comments in the margin. */
+.vaidh-doc [data-comments] {
+  position: relative;
+  background-color: color-mix(in oklab, var(--color-warning-soft) 60%, transparent);
+  border-radius: 2px;
+}
+.vaidh-doc [data-comments]::after {
+  content: attr(data-comments);
+  position: absolute;
+  top: 0.35em;
+  right: -1.35rem;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--color-brass);
+  color: var(--color-paper);
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.1rem;
+  text-align: center;
+}
+.vaidh-doc [data-comment-active="true"] {
+  background-color: var(--color-warning-soft);
+  outline: 2px solid color-mix(in oklab, var(--color-brass) 70%, transparent);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
 .vaidh-doc [data-flash="true"] {
   background-color: var(--color-warning-soft);
   transition: background-color 0.4s;

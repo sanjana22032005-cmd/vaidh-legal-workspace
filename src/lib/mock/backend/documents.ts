@@ -21,9 +21,10 @@ import { uuid } from "@/lib/ids";
 import { applyChange, sameBlock, stripRev } from "@/lib/sync/blocks";
 import type { BranchRecord, DocumentRecord, EditOpRecord, RevisionRecord } from "../fixtures";
 import { idempotent, isUuid, notFound, requireCase, userRef } from "./access";
+import { recomputeAnchors } from "./anchors";
 import { filesReady, sha256Hex, toSourceFile } from "./files";
 import { ROLE_PERMISSIONS } from "./permissions";
-import { delay, fail, getState, requireCsrf } from "./state";
+import { delay, fail, getState, mockNow, requireCsrf } from "./state";
 
 const MAX_OP_BYTES = 256 * 1024;
 const MAX_OP_CHANGES = 200;
@@ -100,14 +101,14 @@ export async function toRevisionSummary(record: RevisionRecord): Promise<Revisio
 }
 
 /** A document in another case is the same 404 as one that does not exist. */
-function findDocument(caseId: Uuid, documentId: Uuid): DocumentRecord {
+export function findDocument(caseId: Uuid, documentId: Uuid): DocumentRecord {
   const record = isUuid(documentId)
     ? getState().documents.find((d) => d.id === documentId && d.case_id === caseId)
     : undefined;
   return record ?? notFound();
 }
 
-function findBranch(ref: BranchRef): BranchRecord {
+export function findBranch(ref: BranchRef): BranchRecord {
   findDocument(ref.caseId, ref.documentId);
   const record = isUuid(ref.branchId)
     ? getState().branches.find((b) => b.id === ref.branchId && b.document_id === ref.documentId)
@@ -115,7 +116,7 @@ function findBranch(ref: BranchRef): BranchRecord {
   return record ?? notFound();
 }
 
-function headRevision(branch: BranchRecord): RevisionRecord {
+export function headRevision(branch: BranchRecord): RevisionRecord {
   const revision = getState().revisions.find((r) => r.id === branch.head_revision_id);
   if (!revision) fail(500, "internal_error", "Head revision missing.");
   return revision;
@@ -230,7 +231,7 @@ function applyOp(branch: BranchRecord, op: EditOp, authorId: Uuid, origin: EditO
     applied_block_ids: [...new Set(applied)],
     conflicts,
     resolution: null,
-    created_at: new Date().toISOString(),
+    created_at: mockNow(),
   };
   getState().editOps.push(record);
   return record;
@@ -248,7 +249,7 @@ function opResult(record: EditOpRecord, branch: BranchRecord, duplicate: boolean
   };
 }
 
-export const mockDocumentsApi: DocumentsApi = {
+export const mockDocumentsApi: Pick<DocumentsApi, "create" | "get"> = {
   async create(caseId, body, options) {
     await delay(options.signal);
     const { user } = requireCase(caseId, "doc.edit");
@@ -284,7 +285,7 @@ export const mockDocumentsApi: DocumentsApi = {
         }));
       }
 
-      const now = new Date().toISOString();
+      const now = mockNow();
       const document: DocumentRecord = {
         id: uuid(),
         case_id: caseId,
@@ -355,7 +356,7 @@ export const mockDocumentsApi: DocumentsApi = {
   },
 };
 
-export const mockBranchesApi: BranchesApi = {
+export const mockBranchesApi: Omit<BranchesApi, "create" | "restore"> = {
   async list(caseId, documentId, options) {
     await delay(options?.signal);
     requireCase(caseId, "case.read");
@@ -414,12 +415,13 @@ export const mockBranchesApi: BranchesApi = {
         restored_from_revision_id: null,
         content: branch.working_content.map(stripRev),
         content_hash: "",
-        created_at: new Date().toISOString(),
+        created_at: mockNow(),
       };
       state.revisions.push(revision);
       branch.head_revision_id = revision.id;
       branch.head_version += 1;
       branch.saved_version = branch.working_version;
+      recomputeAnchors(branch.id, revision);
       return {
         unchanged: false,
         revision: await toRevisionSummary(revision),

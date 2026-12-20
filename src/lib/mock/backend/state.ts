@@ -12,6 +12,8 @@ import {
   branchSeeds,
   documentSeeds,
   editOpSeeds,
+  commentSeeds,
+  type CommentRecord,
   revisionSeeds,
   firms,
   memberships as seedMemberships,
@@ -48,6 +50,7 @@ export interface MockState {
   revisions: RevisionRecord[];
   branches: BranchRecord[];
   editOps: EditOpRecord[];
+  comments: CommentRecord[];
   /** Idempotency-Key replays: user + key → request fingerprint and stored result. */
   idempotency: Map<string, { fingerprint: string; result: Promise<unknown> }>;
   filesReady: Promise<void> | null;
@@ -70,6 +73,7 @@ export function getState(): MockState {
     revisions: revisionSeeds.map((r) => ({ ...r })),
     branches: branchSeeds.map((b) => ({ ...b })),
     editOps: editOpSeeds.map((o) => ({ ...o })),
+    comments: commentSeeds.map((c) => ({ ...c })),
     idempotency: new Map(),
     filesReady: null,
     csrfToken: null,
@@ -81,6 +85,7 @@ export function getState(): MockState {
 /** Tests: start from the seed again. */
 export function resetMockState(options: { latencyMs?: number } = {}): void {
   state = null;
+  clockStartedAt = null;
   setCsrfToken(null);
   if (options.latencyMs !== undefined) latencyMs = options.latencyMs;
   try {
@@ -88,6 +93,19 @@ export function resetMockState(options: { latencyMs?: number } = {}): void {
   } catch {
     // storage unavailable
   }
+}
+
+/**
+ * Mock only. The sample records are dated June 2027 (the case story in the schema), so new
+ * records are stamped after them; otherwise a new reply would sort above the comment it answers.
+ */
+const SAMPLE_CLOCK_START = Date.parse("2027-06-23T07:00:00Z");
+let clockStartedAt: number | null = null;
+
+export function mockNow(): string {
+  const real = Date.now();
+  clockStartedAt ??= real;
+  return new Date(Math.max(real, SAMPLE_CLOCK_START + (real - clockStartedAt))).toISOString();
 }
 
 export function delay(signal?: AbortSignal): Promise<void> {

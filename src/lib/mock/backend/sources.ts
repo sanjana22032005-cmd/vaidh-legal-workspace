@@ -5,7 +5,7 @@ import { evidenceLocators, PDF, type MockBlock } from "../fixtures";
 import { idempotent, isUuid, notFound, requireCase } from "./access";
 import { caseSources, filesReady, isLatest, sha256Hex, toSourceFile } from "./files";
 import { parseUpload } from "./parse";
-import { delay, fail, getState, requireCsrf, type SourceRecord } from "./state";
+import { delay, fail, getState, mockNow, requireCsrf, type SourceRecord } from "./state";
 
 /** Resolved through the case: a file in another case is the same 404 as a missing one. */
 function fileInCase(caseId: Uuid, fileId: Uuid): SourceRecord {
@@ -41,7 +41,7 @@ async function store(
     ...fields,
     original_filename: file.name,
     media_type: parse.media_type,
-    created_at: new Date().toISOString(),
+    created_at: mockNow(),
     blocks: parse.blocks,
     bytes,
     size_bytes: bytes.length,

@@ -62,6 +62,22 @@ export function AppLink({ dest, children, ...rest }: AppLinkProps) {
         <Link
           to="/cases/$caseId/documents/$docId"
           params={{ caseId: dest.caseId, docId: dest.docId }}
+          search={dest.branch ? { branch: dest.branch } : {}}
+          {...rest}
+        >
+          {children}
+        </Link>
+      );
+    case "history":
+      return (
+        <Link
+          to="/cases/$caseId/documents/$docId/history"
+          params={{ caseId: dest.caseId, docId: dest.docId }}
+          search={{
+            ...(dest.branch ? { branch: dest.branch } : {}),
+            ...(dest.rev ? { rev: dest.rev } : {}),
+            ...(dest.compare ? { compare: dest.compare } : {}),
+          }}
           {...rest}
         >
           {children}

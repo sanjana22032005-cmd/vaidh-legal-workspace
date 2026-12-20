@@ -9,7 +9,8 @@ export type Destination =
   | { to: "login" }
   | { to: "case"; caseId: string; tab: CaseTab }
   | { to: "source"; caseId: string; fileId: string; view?: SourceView; block?: number }
-  | { to: "document"; caseId: string; docId: string };
+  | { to: "document"; caseId: string; docId: string; branch?: string }
+  | { to: "history"; caseId: string; docId: string; branch?: string; rev?: string; compare?: string };
 
 /** URL path of a destination, for comparing against the current location. */
 export function pathFor(dest: Destination): string {
@@ -24,5 +25,7 @@ export function pathFor(dest: Destination): string {
       return `/cases/${dest.caseId}/sources/${dest.fileId}`;
     case "document":
       return `/cases/${dest.caseId}/documents/${dest.docId}`;
+    case "history":
+      return `/cases/${dest.caseId}/documents/${dest.docId}/history`;
   }
 }

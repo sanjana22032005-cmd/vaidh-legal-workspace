@@ -174,7 +174,8 @@ export interface Comment {
   branch_id: Uuid;
   anchor_revision_id: Uuid;
   block_id: Uuid;
-  quote: CommentQuote;
+  /** null for a comment on the whole paragraph (OpenAPI `CommentResponse.quote`). */
+  quote: CommentQuote | null;
   parent_comment_id: Uuid | null;
   body: string;
   status: CommentStatus;
@@ -709,6 +710,91 @@ export interface ResolveEditConflictResponse {
   op_id: Uuid;
   status: "resolved";
   resolution: string;
+  /** An integer in the OpenAPI schema; kept nullable until the backend confirms what "kept theirs" returns. */
   applied_version: number | null;
   working_version: number;
+}
+
+// ---------- Stage 4: versions (D3–D5), diff (X1), branch create (B2), restore (RS1), comments (CM1–CM3) ----------
+// Shapes follow docs/specs/openapi.json (VAIDH Workspace API 0.1.0).
+
+/** D3 item. `is_head_of` lists the branches whose latest saved version this is. */
+export interface VersionTimelineItem {
+  revision: RevisionSummary;
+  is_head_of: Uuid[];
+}
+
+/** D3 query. `branch_id` gives that branch's own history (first-parent chain from its head). */
+export interface VersionsQuery extends PageQuery {
+  branch_id?: Uuid;
+  kind?: RevisionKind;
+}
+
+/** D5: the DOCX bytes of one immutable revision. */
+export interface RevisionExport {
+  blob: Blob;
+  media_type: string;
+  /** X-Revision-Hash */
+  revision_hash: string | null;
+}
+
+export type WordDiffOp = { op: "equal" | "delete" | "insert"; text: string };
+export type DiffChangeKind = "added" | "deleted" | "modified" | "moved";
+
+/** X1 change. `before` / `after` are blocks; a side is null when the block is absent there. */
+export interface DiffChange {
+  block_id: Uuid;
+  change: DiffChangeKind;
+  clause_heading: string | null;
+  before: Block | null;
+  after: Block | null;
+  word_diff: WordDiffOp[] | null;
+  moved: { from_index: number; to_index: number } | null;
+}
+
+/** X1 response. */
+export interface DiffResponse {
+  from: RevisionSummary;
+  to: RevisionSummary;
+  summary: { added: number; deleted: number; modified: number; moved: number; unchanged: number };
+  changes: DiffChange[];
+}
+
+/** B2 request. The branch starts from a saved revision; no revision is created. */
+export interface CreateBranchRequest {
+  name: string;
+  from_revision_id: Uuid;
+}
+
+/** RS1 request. */
+export interface RestoreRevisionRequest {
+  source_revision_id: Uuid;
+  expected_head_version: number;
+  change_note?: string;
+}
+
+/** RS1 response (API contracts §4.12). */
+export interface RestoreRevisionResponse {
+  revision: RevisionSummary;
+  branch: Branch;
+  restored_from_revision_id: Uuid;
+  superseded_approval_ids: Uuid[];
+}
+
+/** CM1 query. */
+export interface CommentsQuery {
+  status?: CommentStatus;
+  block_id?: Uuid;
+  anchor_status?: AnchorStatus;
+  review_request_id?: Uuid;
+}
+
+/** CM2 request. A reply carries `parent_comment_id` and the parent's block. */
+export interface CreateCommentRequest {
+  anchor_revision_id: Uuid;
+  block_id: Uuid;
+  quote?: { text: string; start: number; end: number; prefix?: string; suffix?: string } | null;
+  parent_comment_id?: Uuid | null;
+  review_request_id?: Uuid | null;
+  body: string;
 }
