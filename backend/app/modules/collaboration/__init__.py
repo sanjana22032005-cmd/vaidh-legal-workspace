@@ -1,0 +1,1 @@
+"""Native WebSocket collaboration package."""
