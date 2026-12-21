@@ -73,6 +73,12 @@ export interface WsTransportEvents {
   onRoleChanged?: (event: WsRoleChangedEvent) => void;
   onAccessRevoked?: () => void;
   onSessionRevoked?: () => void;
+  /**
+   * The server refused or dropped the handshake before the socket opened. A browser reports
+   * every such failure as 1006, whatever close code the server chose (4401, 4404), so the
+   * reason has to come from REST: the listener reads the working copy (B5) once.
+   */
+  onHandshakeRefused?: () => void;
 }
 
 export interface WsSyncTransport extends SyncTransport {
@@ -102,6 +108,7 @@ export function buildWsUrl(ref: BranchRef): string {
 }
 
 interface PendingAck {
+  op: EditOp;
   resolve: (result: OpResult) => void;
   reject: (err: unknown) => void;
   timer: ReturnType<typeof setTimeout>;
@@ -114,6 +121,12 @@ const PING_INTERVAL_MS = 25_000;
 const MAX_WS_FAILURES_BEFORE_FALLBACK = 3;
 /** A handshake that has neither opened nor failed by now is abandoned (REST carries on). */
 export const CONNECT_TIMEOUT_MS = 8_000;
+/** An open socket on which the server has not sent `ready` by now is closed and replaced. */
+export const READY_TIMEOUT_MS = 8_000;
+/** How often a `ping` is sent on an open socket. */
+export const HEARTBEAT_INTERVAL_MS = PING_INTERVAL_MS;
+/** After a `ping`, a socket that has sent nothing at all by now is taken to be dead. */
+export const PONG_TIMEOUT_MS = 10_000;
 /** At most one `presence.cursor` per interval; the newest position wins. */
 export const CURSOR_MIN_INTERVAL_MS = 400;
 
@@ -131,6 +144,14 @@ export function wsTransport(
   let pingTimer: ReturnType<typeof setInterval> | null = null;
   let connectTimer: ReturnType<typeof setTimeout> | null = null;
   let cursorTimer: ReturnType<typeof setTimeout> | null = null;
+  let readyTimer: ReturnType<typeof setTimeout> | null = null;
+  let pongTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Set when a connection opened but proved unusable (no `ready`, or no answer to a ping).
+   * The next connection is then not trusted, shown as live or used for edits until its
+   * `ready` arrives, so a server that accepts and stays silent cannot flip the state.
+   */
+  let suspect = false;
   /** The block the reader is in, whether or not the server has been told yet. */
   let wantedBlock: string | null = null;
   /** What this connection last told the server; a new connection starts with no position. */
@@ -174,9 +195,21 @@ export function wsTransport(
     else cursorTimer = setTimeout(flushCursor, wait);
   };
 
+  const clearWatchdogs = () => {
+    if (readyTimer) {
+      clearTimeout(readyTimer);
+      readyTimer = null;
+    }
+    if (pongTimer) {
+      clearTimeout(pongTimer);
+      pongTimer = null;
+    }
+  };
+
   const clearTimers = () => {
     clearConnectTimer();
     clearCursorTimer();
+    clearWatchdogs();
     if (reconnectTimer) {
       clearTimeout(reconnectTimer);
       reconnectTimer = null;
@@ -209,6 +242,91 @@ export function wsTransport(
       reconnectTimer = null;
       openSocket();
     }, exp + jitter);
+  };
+
+  /** Closes the socket for good and stops retrying; the screen's REST calls say why. */
+  const stopForGood = () => {
+    if (disposed || stoppedPermanently) return;
+    stoppedPermanently = true;
+    connected = false;
+    clearTimers();
+    if (socket) {
+      const ws = socket;
+      socket = null;
+      ws.onopen = null;
+      ws.onmessage = null;
+      ws.onerror = null;
+      ws.onclose = null;
+      try {
+        ws.close(1000, "client_close");
+      } catch {
+        // ignore a socket that is already closing
+      }
+    }
+    setState("closed");
+  };
+
+  /**
+   * REST is where a refused handshake becomes readable: 401 means the session is gone
+   * (the session layer signs the user out), 404 means the draft is not theirs to see.
+   * Either way another socket would only be refused again, so retrying stops.
+   */
+  const viaRest = <T>(call: () => Promise<T>): Promise<T> =>
+    call().catch((error: unknown) => {
+      if (error instanceof ApiError && (error.status === 401 || error.status === 404)) {
+        stopForGood();
+      }
+      throw error;
+    });
+
+  const restSubmit = (op: EditOp) => viaRest(() => fallback.submitOp(op));
+
+  /** Ops still waiting for an `ack` go by REST with the same `op_id` (the server dedupes). */
+  const resendPendingByRest = () => {
+    for (const [opId, entry] of Array.from(pendingAcks.entries())) {
+      clearTimeout(entry.timer);
+      pendingAcks.delete(opId);
+      restSubmit(entry.op).then(entry.resolve, entry.reject);
+    }
+  };
+
+  /**
+   * Gives up a socket that cannot be used: one that never opened, never sent `ready`, or
+   * stopped answering. It is detached before it is closed, so it cannot report back or
+   * start a second retry; REST carries on and one new socket follows after the backoff.
+   */
+  const abandon = (ws: WebSocket, reason: string, unresponsive: boolean) => {
+    if (disposed || socket !== ws) return;
+    socket = null;
+    connected = false;
+    clearConnectTimer();
+    clearCursorTimer();
+    clearWatchdogs();
+    if (pingTimer) {
+      clearInterval(pingTimer);
+      pingTimer = null;
+    }
+    // Must not stay open if it opens late.
+    ws.onopen = () => {
+      try {
+        ws.close(1000, reason);
+      } catch {
+        // already closing
+      }
+    };
+    ws.onmessage = null;
+    ws.onerror = null;
+    ws.onclose = null;
+    try {
+      if (unresponsive) ws.close(1000, reason);
+      else ws.close();
+    } catch {
+      // ignore a socket that cannot be closed while connecting
+    }
+    if (unresponsive) suspect = true;
+    resendPendingByRest();
+    attempts = Math.max(attempts, MAX_WS_FAILURES_BEFORE_FALLBACK - 1);
+    scheduleReconnect();
   };
 
   const handleMessage = (raw: string) => {
@@ -272,6 +390,17 @@ export function wsTransport(
         membership_version: mv,
       };
       lastReadyCopy = copy;
+      if (readyTimer) {
+        clearTimeout(readyTimer);
+        readyTimer = null;
+      }
+      if (suspect) {
+        // The connection after an unusable one has now proved itself.
+        suspect = false;
+        connected = true;
+        attempts = 0;
+        setState("connected");
+      }
       events.onReady?.(copy, presence);
       events.onPresence?.(presence);
       // The server knows no position for a new connection: tell it where the reader is.
@@ -415,32 +544,15 @@ export function wsTransport(
       return;
     }
     socket = ws;
+    let opened = false;
 
     // A handshake that hangs (a proxy that swallows the upgrade) never fires onclose.
     // Give it up, show the REST fallback at once, and keep retrying with the usual backoff.
     clearConnectTimer();
     connectTimer = setTimeout(() => {
       connectTimer = null;
-      if (disposed || socket !== ws || connected) return;
-      socket = null;
-      // The abandoned socket must not report back, and must not stay open if it opens late.
-      ws.onopen = () => {
-        try {
-          ws.close(1000, "connect_timeout");
-        } catch {
-          // already closing
-        }
-      };
-      ws.onmessage = null;
-      ws.onerror = null;
-      ws.onclose = null;
-      try {
-        ws.close();
-      } catch {
-        // ignore a socket that cannot be closed while connecting
-      }
-      attempts = Math.max(attempts, MAX_WS_FAILURES_BEFORE_FALLBACK - 1);
-      scheduleReconnect();
+      if (opened) return;
+      abandon(ws, "connect_timeout", false);
     }, CONNECT_TIMEOUT_MS);
 
     ws.onopen = () => {
@@ -448,20 +560,45 @@ export function wsTransport(
         ws.close(1000);
         return;
       }
+      opened = true;
       clearConnectTimer();
-      connected = true;
-      attempts = 0;
       sentBlock = null;
-      setState("connected");
+      if (!suspect) {
+        connected = true;
+        attempts = 0;
+        setState("connected");
+      }
+      // The server sends `ready` straight after accepting. Without it the room was never
+      // joined: nothing would arrive and nothing sent would be answered.
+      clearWatchdogs();
+      readyTimer = setTimeout(() => {
+        readyTimer = null;
+        abandon(ws, "ready_timeout", true);
+      }, READY_TIMEOUT_MS);
       if (pingTimer) clearInterval(pingTimer);
       pingTimer = setInterval(() => {
-        if (ws.readyState === WebSocket.OPEN) {
+        if (socket !== ws || ws.readyState !== WebSocket.OPEN) return;
+        try {
           ws.send(JSON.stringify({ type: "ping" }));
+        } catch {
+          return;
+        }
+        // Heartbeat watchdog: any message at all counts as a sign of life.
+        if (!pongTimer) {
+          pongTimer = setTimeout(() => {
+            pongTimer = null;
+            abandon(ws, "pong_timeout", true);
+          }, PONG_TIMEOUT_MS);
         }
       }, PING_INTERVAL_MS);
     };
 
     ws.onmessage = (event) => {
+      if (socket !== ws) return;
+      if (pongTimer) {
+        clearTimeout(pongTimer);
+        pongTimer = null;
+      }
       if (typeof event.data === "string") handleMessage(event.data);
     };
 
@@ -476,6 +613,7 @@ export function wsTransport(
       connected = false;
       clearConnectTimer();
       clearCursorTimer();
+      clearWatchdogs();
       if (pingTimer) {
         clearInterval(pingTimer);
         pingTimer = null;
@@ -503,6 +641,9 @@ export function wsTransport(
         return;
       }
       scheduleReconnect();
+      // Refused before it opened: the close code is unreadable here (always 1006), so
+      // ask over REST, where a 401 or 404 ends the retries (see `viaRest`).
+      if (!opened) events.onHandshakeRefused?.();
     };
   };
 
@@ -546,22 +687,22 @@ export function wsTransport(
       scheduleCursor();
     },
     async fetchWorkingCopy() {
-      const copy = await fallback.fetchWorkingCopy();
+      const copy = await viaRest(() => fallback.fetchWorkingCopy());
       lastReadyCopy = copy;
       return copy;
     },
     submitOp(op: EditOp) {
       if (!connected || !socket || socket.readyState !== WebSocket.OPEN) {
         // Seamless REST fallback when WS is disconnected or blocked.
-        return fallback.submitOp(op);
+        return restSubmit(op);
       }
       return new Promise<OpResult>((resolve, reject) => {
         const timer = setTimeout(() => {
           pendingAcks.delete(op.op_id);
           // Fallback to REST on timeout preserving the exact same op_id for safe dedupe.
-          fallback.submitOp(op).then(resolve, reject);
+          restSubmit(op).then(resolve, reject);
         }, ACK_TIMEOUT_MS);
-        pendingAcks.set(op.op_id, { resolve, reject, timer });
+        pendingAcks.set(op.op_id, { op, resolve, reject, timer });
         try {
           socket!.send(
             JSON.stringify({
@@ -575,7 +716,7 @@ export function wsTransport(
         } catch {
           clearTimeout(timer);
           pendingAcks.delete(op.op_id);
-          fallback.submitOp(op).then(resolve, reject);
+          restSubmit(op).then(resolve, reject);
         }
       });
     },

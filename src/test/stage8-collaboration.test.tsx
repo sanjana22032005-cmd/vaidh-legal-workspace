@@ -581,10 +581,12 @@ describe("connection timeout", () => {
     const transport = wsTransport(ref, { onConnectionState: (s) => states.push(s) });
     transport.start();
     last().open();
+    last().message(READY);
     vi.advanceTimersByTime(3 * CONNECT_TIMEOUT_MS);
     expect(states).toEqual(["connecting", "connected"]);
     expect(FakeSocket.instances).toHaveLength(1);
 
+    transport.dispose();
     const other = wsTransport(ref);
     other.start();
     other.dispose();

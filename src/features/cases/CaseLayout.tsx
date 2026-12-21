@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { ShieldAlert } from "lucide-react";
 import { CaseStatusBadge, RestrictedBadge, RoleBadge } from "@/components/data/badges";
 import { ErrorState, NotFoundScreen, PermissionNotice } from "@/components/feedback/states";
 import { AppLink, useCurrentPath } from "@/components/nav/AppLink";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, hasCode, type CaseDetail, type CasePermission, type CaseRole, type WithEtag } from "@/lib/api";
 import { useAsync } from "@/lib/hooks/useAsync";
@@ -20,10 +22,26 @@ interface CaseContextValue {
    * without unmounting the screen: unsaved text in an open draft stays where it is.
    */
   roleChanged: (role: CaseRole) => void;
+  /**
+   * True from the moment a role change could not be confirmed by the server (C3 failed, or
+   * did not answer in time) until it is. Meanwhile `my_permissions` holds nothing beyond
+   * reading the case, so every action gated by `useCan` is withheld.
+   */
+  permissionsUnconfirmed: boolean;
 }
 
 /** Pauses between attempts to read the case again after a live role change. */
 export const ROLE_REFRESH_RETRY_MS = [0, 1_000, 3_000, 8_000];
+/** After those, the case is read again at this interval until the server answers. */
+export const ROLE_REFRESH_SLOW_MS = 15_000;
+/** A read still unanswered after this long counts as unconfirmed: permissions are withheld. */
+export const ROLE_REFRESH_GRACE_MS = 2_000;
+/**
+ * What stays while permissions are unconfirmed: reading the case the member already has
+ * open. Nothing is added and nothing is worked out from the role name; every other
+ * permission returns only in the server's next answer.
+ */
+const KEPT_WHILE_UNCONFIRMED: readonly CasePermission[] = ["case.read"];
 
 const CaseContext = createContext<CaseContextValue | null>(null);
 
@@ -73,13 +91,20 @@ export function CaseLayout({ caseId, children }: { caseId: string; children: Rea
 
   // The case as read again after a live role change. It replaces the loaded copy without
   // the loading state, so the open screen is not unmounted. A full reload discards it.
-  const [live, setLive] = useState<{ base: WithEtag<CaseDetail>; value: WithEtag<CaseDetail> } | null>(null);
+  const [live, setLive] = useState<{
+    base: WithEtag<CaseDetail>;
+    value: WithEtag<CaseDetail>;
+    unconfirmed: boolean;
+  } | null>(null);
   const base = loaded.status === "success" ? loaded.data : null;
   const baseRef = useRef(base);
   baseRef.current = base;
   const current = base ? (live && live.base === base ? live.value : base) : null;
   const currentRef = useRef(current);
   currentRef.current = current;
+  const permissionsUnconfirmed = Boolean(base && live && live.base === base && live.unconfirmed);
+  const unconfirmedRef = useRef(permissionsUnconfirmed);
+  unconfirmedRef.current = permissionsUnconfirmed;
   /** Counts role changes, so an older reply never overwrites a newer one. */
   const roleRun = useRef(0);
   useEffect(
@@ -99,19 +124,54 @@ export function CaseLayout({ caseId, children }: { caseId: string; children: Rea
       // The role comes from the server's message. The permissions are never derived from
       // it: they are replaced by what C3 returns.
       if (shown.data.my_role !== role) {
-        setLive({ base: startBase, value: { ...shown, data: { ...shown.data, my_role: role } } });
+        setLive({
+          base: startBase,
+          value: { ...shown, data: { ...shown.data, my_role: role } },
+          unconfirmed: unconfirmedRef.current,
+        });
       }
+      // Fail closed: once the server's answer is late or missing, nothing beyond reading
+      // is offered. The screen is not unmounted, so text typed in an open draft stays.
+      const withhold = () => {
+        const now = currentRef.current;
+        if (!stillCurrent() || !now) return;
+        unconfirmedRef.current = true;
+        setLive({
+          base: startBase,
+          value: {
+            ...now,
+            data: {
+              ...now.data,
+              my_role: role,
+              my_permissions: now.data.my_permissions.filter((p) => KEPT_WHILE_UNCONFIRMED.includes(p)),
+            },
+          },
+          unconfirmed: true,
+        });
+      };
+      const grace = setTimeout(withhold, ROLE_REFRESH_GRACE_MS);
       void (async () => {
-        for (const pause of ROLE_REFRESH_RETRY_MS) {
+        for (let attempt = 0; ; attempt += 1) {
+          const pause = ROLE_REFRESH_RETRY_MS[attempt] ?? ROLE_REFRESH_SLOW_MS;
           if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
-          if (!stillCurrent()) return;
+          if (!stillCurrent()) {
+            clearTimeout(grace);
+            return;
+          }
           try {
             const value = await api.cases.get(caseId);
-            if (stillCurrent()) setLive({ base: startBase, value });
+            clearTimeout(grace);
+            if (stillCurrent()) {
+              unconfirmedRef.current = false;
+              setLive({ base: startBase, value, unconfirmed: false });
+            }
             return;
           } catch (error) {
+            clearTimeout(grace);
+            withhold();
             // No longer a member, or signed out: the draft's own notice and the session
-            // layer handle those. Anything else is tried again.
+            // layer handle those, and the permissions stay withheld. Anything else is
+            // tried again until the server answers.
             if (hasCode(error, "not_found") || hasCode(error, "unauthenticated")) return;
           }
         }
@@ -153,7 +213,7 @@ export function CaseLayout({ caseId, children }: { caseId: string; children: Rea
   const tabs = TABS.filter((t) => detail.my_permissions.includes(t.needs));
 
   return (
-    <CaseContext.Provider value={{ detail, etag, refetch: loaded.refetch, roleChanged }}>
+    <CaseContext.Provider value={{ detail, etag, refetch: loaded.refetch, roleChanged, permissionsUnconfirmed }}>
       <div className="border-b bg-paper">
         <div className="mx-auto max-w-[88rem] px-4 pt-4 sm:px-6">
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -208,6 +268,25 @@ export function CaseLayout({ caseId, children }: { caseId: string; children: Rea
           </nav>
         </div>
       </div>
+      {permissionsUnconfirmed ? (
+        <div className="mx-auto w-full max-w-[88rem] px-4 pt-4 sm:px-6">
+          <div
+            role="alert"
+            className="flex flex-col gap-2.5 rounded-md border border-destructive/25 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex min-w-0 gap-2.5">
+              <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <p className="min-w-0 leading-relaxed">
+                Your role on this case changed and your permissions could not be confirmed. Actions that need them are
+                switched off until they are. Anything you have typed stays on this screen.
+              </p>
+            </div>
+            <Button size="sm" variant="outline" className="shrink-0 self-start sm:self-auto" onClick={() => roleChanged(detail.my_role)}>
+              Check again
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {children}
     </CaseContext.Provider>
   );

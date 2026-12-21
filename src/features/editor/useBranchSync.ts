@@ -57,6 +57,9 @@ export function useBranchSync(
           ),
         onRoleChanged: (ev) => created?.applyRoleChanged(ev.role, ev.mode),
         onAccessRevoked: () => created?.applyAccessRevoked(),
+        // A refused handshake carries no readable reason: one REST read (B5) tells a lost
+        // session (401) or lost access (404) from a network fault, even in a hidden tab.
+        onHandshakeRefused: () => void created?.refresh(),
       });
     }
 

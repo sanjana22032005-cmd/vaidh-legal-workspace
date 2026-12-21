@@ -192,7 +192,9 @@ function BranchEditor({
   const onOutdated = useCallback(() => void client.refresh(), [client]);
 
   const live = snapshot.branch ?? branch;
-  const editable = snapshot.mode === "edit" && !snapshot.stopped;
+  // Both must hold: the draft's own mode, and a permission the server has confirmed. While
+  // permissions are unconfirmed after a role change the text stays, but cannot be changed.
+  const editable = snapshot.mode === "edit" && !snapshot.stopped && canEdit;
   // Read on each render: the snapshot changes whenever the text does.
   const blocks = client.getBlocks();
   const reloadKey = `${snapshot.workingVersion}:${snapshot.conflicts.length}:${resolvedCount}`;
