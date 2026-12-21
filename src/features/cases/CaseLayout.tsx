@@ -1,9 +1,9 @@
-import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { CaseStatusBadge, RestrictedBadge, RoleBadge } from "@/components/data/badges";
 import { ErrorState, NotFoundScreen, PermissionNotice } from "@/components/feedback/states";
 import { AppLink, useCurrentPath } from "@/components/nav/AppLink";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, hasCode, type CaseDetail, type CasePermission } from "@/lib/api";
+import { api, hasCode, type CaseDetail, type CasePermission, type CaseRole, type WithEtag } from "@/lib/api";
 import { useAsync } from "@/lib/hooks/useAsync";
 import { pathFor, type CaseTab } from "@/lib/nav";
 import { cn } from "@/lib/utils";
@@ -13,7 +13,17 @@ interface CaseContextValue {
   /** Send back as If-Match when changing the case (C4). */
   etag: string | null;
   refetch: () => void;
+  /**
+   * The server said the caller's role on this case changed while a screen was open
+   * (`role.changed` on the draft's socket, or the role on a polled working copy).
+   * Shows the new role at once and reads the case again (C3) for the new permissions,
+   * without unmounting the screen: unsaved text in an open draft stays where it is.
+   */
+  roleChanged: (role: CaseRole) => void;
 }
+
+/** Pauses between attempts to read the case again after a live role change. */
+export const ROLE_REFRESH_RETRY_MS = [0, 1_000, 3_000, 8_000];
 
 const CaseContext = createContext<CaseContextValue | null>(null);
 
@@ -61,6 +71,55 @@ export function CaseLayout({ caseId, children }: { caseId: string; children: Rea
   const tabsRef = useRef<HTMLElement>(null);
   const ready = loaded.status === "success";
 
+  // The case as read again after a live role change. It replaces the loaded copy without
+  // the loading state, so the open screen is not unmounted. A full reload discards it.
+  const [live, setLive] = useState<{ base: WithEtag<CaseDetail>; value: WithEtag<CaseDetail> } | null>(null);
+  const base = loaded.status === "success" ? loaded.data : null;
+  const baseRef = useRef(base);
+  baseRef.current = base;
+  const current = base ? (live && live.base === base ? live.value : base) : null;
+  const currentRef = useRef(current);
+  currentRef.current = current;
+  /** Counts role changes, so an older reply never overwrites a newer one. */
+  const roleRun = useRef(0);
+  useEffect(
+    () => () => {
+      roleRun.current += 1;
+    },
+    [caseId],
+  );
+
+  const roleChanged = useCallback(
+    (role: CaseRole) => {
+      const startBase = baseRef.current;
+      const shown = currentRef.current;
+      if (!startBase || !shown) return;
+      const run = ++roleRun.current;
+      const stillCurrent = () => roleRun.current === run && baseRef.current === startBase;
+      // The role comes from the server's message. The permissions are never derived from
+      // it: they are replaced by what C3 returns.
+      if (shown.data.my_role !== role) {
+        setLive({ base: startBase, value: { ...shown, data: { ...shown.data, my_role: role } } });
+      }
+      void (async () => {
+        for (const pause of ROLE_REFRESH_RETRY_MS) {
+          if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
+          if (!stillCurrent()) return;
+          try {
+            const value = await api.cases.get(caseId);
+            if (stillCurrent()) setLive({ base: startBase, value });
+            return;
+          } catch (error) {
+            // No longer a member, or signed out: the draft's own notice and the session
+            // layer handle those. Anything else is tried again.
+            if (hasCode(error, "not_found") || hasCode(error, "unauthenticated")) return;
+          }
+        }
+      })();
+    },
+    [caseId],
+  );
+
   // On a narrow screen the tabs scroll sideways: keep the current one in view.
   useEffect(() => {
     if (!ready) return;
@@ -90,11 +149,11 @@ export function CaseLayout({ caseId, children }: { caseId: string; children: Rea
     return <ErrorState error={loaded.error} onRetry={loaded.refetch} className="pt-24" />;
   }
 
-  const { data: detail, etag } = loaded.data;
+  const { data: detail, etag } = current ?? loaded.data;
   const tabs = TABS.filter((t) => detail.my_permissions.includes(t.needs));
 
   return (
-    <CaseContext.Provider value={{ detail, etag, refetch: loaded.refetch }}>
+    <CaseContext.Provider value={{ detail, etag, refetch: loaded.refetch, roleChanged }}>
       <div className="border-b bg-paper">
         <div className="mx-auto max-w-[88rem] px-4 pt-4 sm:px-6">
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">

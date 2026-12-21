@@ -119,6 +119,61 @@ const CommentMarks = Extension.create({
   },
 });
 
+/** Block ID → names of the other people whose cursor is in that block. */
+export type PresenceMarksState = Record<string, string[]>;
+
+export const presenceMarksKey = new PluginKey<PresenceMarksState>("presenceMarks");
+
+/**
+ * Shows where other people are working: a marker on the block and their names beside it.
+ * Decoration only: the document is not changed, and the name is drawn from an attribute,
+ * so the block's text (used for comment anchors) stays exactly as written.
+ */
+const PresenceMarks = Extension.create({
+  name: "presenceMarks",
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<PresenceMarksState>({
+        key: presenceMarksKey,
+        state: {
+          init: () => ({}),
+          apply: (tr, value) => (tr.getMeta(presenceMarksKey) as PresenceMarksState | undefined) ?? value,
+        },
+        props: {
+          decorations(state) {
+            const marks = presenceMarksKey.getState(state);
+            if (!marks || Object.keys(marks).length === 0) return null;
+            const decorations: Decoration[] = [];
+            state.doc.forEach((node, pos) => {
+              const id = node.attrs["blockId"] as string | null;
+              const names = id ? marks[id] : undefined;
+              if (!names || names.length === 0) return;
+              const label = names.join(", ");
+              decorations.push(Decoration.node(pos, pos + node.nodeSize, { "data-presence": "true" }));
+              decorations.push(
+                Decoration.widget(
+                  pos + 1,
+                  () => {
+                    const flag = document.createElement("span");
+                    flag.className = "presence-flag";
+                    flag.contentEditable = "false";
+                    flag.setAttribute("aria-hidden", "true");
+                    flag.dataset["names"] = label;
+                    return flag;
+                  },
+                  { side: -1, key: `presence:${id}:${label}`, ignoreSelection: true },
+                ),
+              );
+            });
+            return DecorationSet.create(state.doc, decorations);
+          },
+        },
+      }),
+    ];
+  },
+});
+
 /** A list item is a block of its own with a kind and a depth, as in the canonical model. */
 const FlatListItem = Node.create({
   name: NODE_LIST_ITEM,
@@ -202,5 +257,6 @@ export function editorExtensions(placeholder: string): Extensions {
     Placeholder.configure({ placeholder }),
     BlockIdentity,
     CommentMarks,
+    PresenceMarks,
   ];
 }

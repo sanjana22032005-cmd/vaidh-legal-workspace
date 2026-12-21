@@ -20,6 +20,7 @@ import type {
 } from "@/lib/api/types";
 import { uuid } from "@/lib/ids";
 import { applyChange, diffBlocks, placeAfter, sameBlock, sameBlocks, stripRev } from "./blocks";
+import { collapsePresence, samePresence, type PresenceEntry } from "./presence";
 import type { SyncStorage } from "./storage";
 import type { SyncTransport } from "./transport";
 
@@ -47,8 +48,8 @@ export interface SyncSnapshot {
   conflicts: OpConflict[];
   /** Unsent edits found in this browser from an earlier session were sent on open. */
   recovered: boolean;
-  /** Active participants pushed by the collaboration WebSocket (ephemeral). */
-  presence: { user_id: string; display_name: string; role: CaseRole; active_block_id: string | null }[];
+  /** People in the draft, pushed by the collaboration WebSocket (ephemeral): one entry per person. */
+  presence: PresenceEntry[];
   /** Connection mode for live status display. */
   connection: "connecting" | "connected" | "reconnecting" | "fallback" | "closed";
 }
@@ -429,12 +430,14 @@ export class SyncClient {
     this.patch({ connection, online });
   }
 
-  setPresence(presence: SyncSnapshot["presence"]): void {
-    this.patch({ presence });
+  /** Takes the server's per-connection list; keeps one entry per person. */
+  setPresence(presence: readonly PresenceEntry[]): void {
+    const people = collapsePresence(presence);
+    if (!samePresence(people, this.snapshot.presence)) this.patch({ presence: people });
   }
 
-  applyReady(copy: WorkingCopy, presence: SyncSnapshot["presence"]): void {
-    this.patch({ presence });
+  applyReady(copy: WorkingCopy, presence: readonly PresenceEntry[]): void {
+    this.setPresence(presence);
     if (this.snapshot.phase === "ready" && !this.pending && !this.sending) {
       this.rebase(copy);
       if (this.hasUnsent() && copy.mode === "edit" && !this.snapshot.stopped) void this.flush();
@@ -498,10 +501,18 @@ export class SyncClient {
   }
 
   applyRoleChanged(role: CaseRole, mode: "edit" | "read"): void {
+    if (this.disposed) return;
+    // Editing rights returned after a live demotion that lost no text: editing resumes
+    // without a reload. A stop that lost text, or any other stop, stays as it is.
+    if (mode === "edit" && this.snapshot.stopped === "read_only" && !this.snapshot.notSaved) {
+      this.patch({ role, mode: "edit", stopped: null });
+      void this.refresh();
+      return;
+    }
     const stopped: SyncStop | null =
       mode === "read" && this.snapshot.mode === "edit" ? "read_only" : this.snapshot.stopped;
     const notSaved = mode === "read" ? this.hasUnsent() : this.snapshot.notSaved;
-    this.patch({ role, mode: this.snapshot.stopped ? "read" : mode, stopped, notSaved });
+    this.patch({ role, mode: stopped ? "read" : mode, stopped, notSaved });
   }
 
   applyAccessRevoked(): void {

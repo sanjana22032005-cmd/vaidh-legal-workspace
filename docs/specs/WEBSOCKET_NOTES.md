@@ -28,7 +28,13 @@ Presence is per connection and carries only the active block, not a caret positi
 **Checked on 20 Dec 2026 (final verification), not against a live backend:**
 
 - `collaboration/router.py` closes with `4401` and `4404` *before* `websocket.accept()`. A browser cannot read a close code from a refused handshake: it reports `1006`. So at connect time the frontend will not see `4401`/`4404`; it retries, moves to the REST fallback, and the REST calls then return 401 or 404. Codes sent after the socket is accepted (`4401` on logout, `4403` on revocation) do reach the browser. To be confirmed against the running backend.
-- The frontend never sends `presence.cursor`, so `active_block_id` stays empty for its users.
-- The transport has no timeout for a handshake that neither opens nor fails.
+- ~~The frontend never sends `presence.cursor`~~ and ~~no handshake timeout~~: both fixed on 21 Dec 2026, see below.
+
+**Collaboration follow-up (21 Dec 2026), not checked against a live backend:**
+
+- **Live role changes.** `role.changed` (or a changed `role` on a polled working copy) updates the draft at once; the case frame shows the new role and reads C3 again for `my_permissions` without unmounting the open screen (`CaseLayout.roleChanged`). Permissions are never derived from the role. Editing resumes without a reload when rights return and no text was lost.
+- **Cursor presence.** The editor sends `{type:"presence.cursor", block_id}` when the reader's block changes: at most one message per 400 ms, never a repeat of the same block, and again after each `ready` (a new connection starts with no position). Other people's `active_block_id` is shown as a marker on the block and in the people panel. The protocol carries a block only, so there is no caret or selection.
+- **Connection timeout.** A handshake that has not opened after 8 s is abandoned and closed; the state goes to `fallback` (REST polling) at once and reconnecting continues with the usual backoff, one socket at a time. A socket that opens after it was abandoned is closed.
+- **One entry per person.** The hub lists presence per connection. `lib/sync/presence.ts` collapses the list by `user_id`: a person is listed while any of their connections is, with the role of the newest connection and the position of the newest connection that reports one.
 
 **AI:** AI1–AI12 are not implemented in the backend yet. Placeholder UI only.

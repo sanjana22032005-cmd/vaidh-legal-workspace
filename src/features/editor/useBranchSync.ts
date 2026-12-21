@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { API_MODE, type BranchRef } from "@/lib/api";
 import { SyncClient, type SyncSnapshot } from "@/lib/sync/client";
 import { restTransport } from "@/lib/sync/restTransport";
@@ -16,9 +16,17 @@ const noSnapshot = () => null;
 export function useBranchSync(
   ref: BranchRef,
   userId: string,
-): { client: SyncClient | null; snapshot: SyncSnapshot | null } {
+): {
+  client: SyncClient | null;
+  snapshot: SyncSnapshot | null;
+  /** Tells the other people in the draft which block the reader is in (`presence.cursor`). */
+  setActiveBlock: (blockId: string | null) => void;
+} {
   const { caseId, documentId, branchId } = ref;
   const [client, setClient] = useState<SyncClient | null>(null);
+  const socketRef = useRef<WsSyncTransport | null>(null);
+  // Throttled inside the transport. Without a socket (sample mode) there is no one to tell.
+  const setActiveBlock = useCallback((blockId: string | null) => socketRef.current?.sendCursor(blockId), []);
 
   useEffect(() => {
     if (!branchId) return;
@@ -52,6 +60,7 @@ export function useBranchSync(
       });
     }
 
+    socketRef.current = socketTransport;
     created = new SyncClient({
       transport: socketTransport ?? restTransport(branchRef),
       storage: browserSyncStorage(userId, branchId),
@@ -84,6 +93,7 @@ export function useBranchSync(
       document.removeEventListener("visibilitychange", tick);
       window.removeEventListener("pagehide", leave);
       setClient(null);
+      if (socketRef.current === socketTransport) socketRef.current = null;
       socketTransport?.dispose();
       void created?.flush().finally(() => created?.dispose());
     };
@@ -94,5 +104,5 @@ export function useBranchSync(
     client ? client.getSnapshot : noSnapshot,
     client ? client.getSnapshot : noSnapshot,
   );
-  return { client, snapshot };
+  return { client, snapshot, setActiveBlock };
 }

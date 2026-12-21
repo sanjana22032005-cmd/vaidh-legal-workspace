@@ -14,7 +14,13 @@ import {
   type DocNode,
 } from "@/lib/sync/blocks";
 import { cn } from "@/lib/utils";
-import { commentMarksKey, editorExtensions, type CommentMarksState } from "./extensions";
+import {
+  commentMarksKey,
+  editorExtensions,
+  presenceMarksKey,
+  type CommentMarksState,
+  type PresenceMarksState,
+} from "./extensions";
 
 export interface DocumentEditorHandle {
   /** Replaces the content (other people's changes), keeping the cursor in its block. */
@@ -173,13 +179,15 @@ export const DocumentEditor = forwardRef<
     onChange: (blocks: Block[]) => void;
     /** Paragraphs with open comments, and the paragraph of the selected comment. */
     commentMarks?: CommentMarksState;
+    /** Blocks other people are working in, with their names. */
+    presenceMarks?: PresenceMarksState;
     /** Called when the reader clicks in a paragraph or selects a passage. */
     onAnchorChange?: (anchor: BlockAnchor) => void;
     label?: string;
     /** Shown above the text and kept in view while the draft scrolls (save state, actions). */
     header?: ReactNode;
   }
->(function DocumentEditor({ initialBlocks, editable, onChange, commentMarks, onAnchorChange, label = "Draft text", header }, ref) {
+>(function DocumentEditor({ initialBlocks, editable, onChange, commentMarks, presenceMarks, onAnchorChange, label = "Draft text", header }, ref) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const onAnchorRef = useRef(onAnchorChange);
@@ -213,6 +221,11 @@ export const DocumentEditor = forwardRef<
     if (!editor || !commentMarks) return;
     editor.view.dispatch(editor.state.tr.setMeta(commentMarksKey, commentMarks));
   }, [editor, commentMarks]);
+
+  useEffect(() => {
+    if (!editor || !presenceMarks) return;
+    editor.view.dispatch(editor.state.tr.setMeta(presenceMarksKey, presenceMarks));
+  }, [editor, presenceMarks]);
 
   useEffect(() => {
     if (!editor) return;

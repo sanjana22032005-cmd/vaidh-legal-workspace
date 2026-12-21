@@ -413,3 +413,32 @@
 .vaidh-doc[contenteditable="false"] {
   cursor: default;
 }
+
+/* Another person's cursor is in this block: a marker in the margin and their name. */
+.vaidh-doc [data-presence="true"] {
+  position: relative;
+  box-shadow: -0.75rem 0 0 -0.6rem var(--color-info);
+}
+.vaidh-doc .presence-flag {
+  position: absolute;
+  top: -0.95rem;
+  left: -0.15rem;
+  pointer-events: none;
+  user-select: none;
+}
+.vaidh-doc .presence-flag::before {
+  content: attr(data-names);
+  display: block;
+  max-width: 14rem;
+  overflow: hidden;
+  padding: 0 0.35rem;
+  border-radius: 3px 3px 3px 0;
+  background: var(--color-info);
+  color: var(--color-paper);
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

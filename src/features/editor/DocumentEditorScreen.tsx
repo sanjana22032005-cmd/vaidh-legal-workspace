@@ -28,7 +28,9 @@ import { useCan, useCase } from "@/features/cases/CaseLayout";
 import { CommentsPanel } from "@/features/comments/CommentsPanel";
 import { API_MODE, api, hasCode, type Branch, type BranchRef, type DocumentDetail } from "@/lib/api";
 import { useAsync } from "@/lib/hooks/useAsync";
+import { blockText } from "@/lib/sync/blocks";
 import type { SyncClient, SyncSnapshot } from "@/lib/sync/client";
+import { blocksWithPeople } from "@/lib/sync/presence";
 import { cn } from "@/lib/utils";
 import { DocumentEditor, type BlockAnchor, type DocumentEditorHandle } from "./DocumentEditor";
 import { EditConflictsPanel } from "./EditConflictsPanel";
@@ -127,6 +129,7 @@ function BranchEditor({
   snapshot,
   switchTo,
   onSwitchDone,
+  setActiveBlock,
 }: {
   detail: DocumentDetail;
   branch: Branch;
@@ -136,10 +139,13 @@ function BranchEditor({
   /** The branch the reader asked to open while this one has changes not in a saved version. */
   switchTo: Branch | null;
   onSwitchDone: (go: boolean) => void;
+  setActiveBlock: (blockId: string | null) => void;
 }) {
   const me = useMe();
   // The list is only true while the socket is open: a list from before a drop is not shown.
-  const people = snapshot.connection === "connected" ? snapshot.presence : [];
+  const connected = snapshot.connection === "connected";
+  const presence = snapshot.presence;
+  const people = useMemo(() => (connected ? presence : []), [connected, presence]);
   const canEdit = useCan("doc.edit");
   const canComment = useCan("doc.comment");
   const editorRef = useRef<DocumentEditorHandle>(null);
@@ -159,8 +165,16 @@ function BranchEditor({
 
   useEffect(() => client.onRemoteContent((blocks) => editorRef.current?.setBlocks(blocks)), [client]);
 
+  // Where the reader is, for the other people in the draft: the block only, sent when it changes.
+  const activeBlockId = anchor?.blockId ?? null;
+  useEffect(() => setActiveBlock(activeBlockId), [activeBlockId, setActiveBlock]);
+  // Where the other people are, for the markers in the text.
+  const presenceMarks = useMemo(() => blocksWithPeople(people, me.user.id), [people, me.user.id]);
+
   // Closing the tab with unsent text: the browser asks first. (The text is also kept on this device.)
-  const unsent = snapshot.sync !== "saved" && !snapshot.stopped;
+  // The same after a live role change that left text on this screen only.
+  const unsent =
+    (snapshot.sync !== "saved" && !snapshot.stopped) || (snapshot.stopped === "read_only" && snapshot.notSaved);
   useEffect(() => {
     if (!unsent) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -179,6 +193,8 @@ function BranchEditor({
 
   const live = snapshot.branch ?? branch;
   const editable = snapshot.mode === "edit" && !snapshot.stopped;
+  // Read on each render: the snapshot changes whenever the text does.
+  const blocks = client.getBlocks();
   const reloadKey = `${snapshot.workingVersion}:${snapshot.conflicts.length}:${resolvedCount}`;
 
   return (
@@ -247,6 +263,7 @@ function BranchEditor({
             editable={editable}
             onChange={onChange}
             commentMarks={marks}
+            presenceMarks={presenceMarks}
             onAnchorChange={setAnchor}
             header={
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2">
@@ -362,17 +379,33 @@ function BranchEditor({
             <div className="panel mt-2.5 p-4">
               {people.length > 0 ? (
                 <ul className="space-y-2.5">
-                  {people.map((person, idx) => (
-                    <li key={`${person.user_id}-${idx}`} className="flex items-center gap-2.5 text-sm">
-                      <UserAvatar name={person.display_name} className="size-7" />
-                      <span className="min-w-0 truncate font-medium">{person.display_name}</span>
-                      {person.user_id === me.user.id ? (
-                        <span className="text-xs text-muted-foreground">(you)</span>
-                      ) : (
-                        <span className="ml-auto text-xs text-muted-foreground capitalize">{person.role}</span>
-                      )}
-                    </li>
-                  ))}
+                  {people.map((person) => {
+                    const self = person.user_id === me.user.id;
+                    const at = self ? undefined : blocks.find((block) => block.block_id === person.active_block_id);
+                    const excerpt = at ? blockText(at).trim() : "";
+                    return (
+                      <li key={person.user_id} className="text-sm">
+                        <div className="flex items-center gap-2.5">
+                          <UserAvatar name={person.display_name} className="size-7" />
+                          <span className="min-w-0 truncate font-medium">{person.display_name}</span>
+                          {self ? (
+                            <span className="text-xs text-muted-foreground">(you)</span>
+                          ) : (
+                            <span className="ml-auto text-xs text-muted-foreground capitalize">{person.role}</span>
+                          )}
+                        </div>
+                        {at ? (
+                          <button
+                            type="button"
+                            onClick={() => showBlock(at.block_id)}
+                            className="mt-1 ml-[2.375rem] block max-w-[calc(100%-2.375rem)] truncate rounded-sm text-left text-xs text-info underline-offset-4 hover:underline"
+                          >
+                            Working in: {excerpt === "" ? "an empty paragraph" : `“${excerpt.slice(0, 60)}”`}
+                          </button>
+                        ) : null}
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : (
                 <>
@@ -452,7 +485,7 @@ export function DocumentEditorScreen({
   branchId: string | undefined;
   onBranchChange: (branchId: string) => void;
 }) {
-  const { detail: caseDetail } = useCase();
+  const { detail: caseDetail, roleChanged } = useCase();
   const caseId = caseDetail.id;
   const me = useMe();
   const canEdit = useCan("doc.edit");
@@ -470,6 +503,15 @@ export function DocumentEditorScreen({
   const branch = branches.find((b) => b.id === branchId) ?? (branchId ? undefined : branches.find((b) => b.is_default) ?? branches[0]);
   // The hook needs a branch on every render; an empty ID never reaches the server (see below).
   const sync = useBranchSyncWhen(branch ? { caseId, documentId: docId, branchId: branch.id } : null, me.user.id);
+
+  // A live role change (`role.changed` on the socket, or the role on a polled working copy):
+  // the case header, tabs and permissions follow without a reload.
+  const liveRole = sync.snapshot?.role ?? null;
+  const shownRole = useRef(caseDetail.my_role);
+  shownRole.current = caseDetail.my_role;
+  useEffect(() => {
+    if (liveRole && liveRole !== shownRole.current) roleChanged(liveRole);
+  }, [liveRole, roleChanged]);
 
   const back = (
     <AppLink
@@ -496,7 +538,9 @@ export function DocumentEditorScreen({
   }
   if (!branch) return <NotFoundScreen className="pt-16" />;
 
-  const { client, snapshot } = sync;
+  const { client, snapshot, setActiveBlock } = sync;
+  // Until the case has been read again, the draft's own state already rules out editing.
+  const editingStopped = Boolean(snapshot?.stopped);
   const branchRef = { caseId, documentId: docId, branchId: branch.id };
   const live = snapshot?.branch ?? branch;
   const ready = snapshot?.phase === "ready";
@@ -532,7 +576,7 @@ export function DocumentEditorScreen({
               ))}
             </SelectContent>
           </Select>
-          {canEdit ? (
+          {canEdit && !editingStopped ? (
             <Button variant="outline" onClick={() => setCreateOpen(true)}>
               <GitBranchPlus aria-hidden /> New branch
             </Button>
@@ -570,6 +614,7 @@ export function DocumentEditorScreen({
           branchRef={branchRef}
           client={client}
           snapshot={snapshot}
+          setActiveBlock={setActiveBlock}
           switchTo={branches.find((b) => b.id === switchTo) ?? null}
           onSwitchDone={(go) => {
             const next = switchTo;
@@ -579,7 +624,7 @@ export function DocumentEditorScreen({
         />
       )}
 
-      {canEdit ? (
+      {canEdit && !editingStopped ? (
         <CreateBranchDialog
           caseId={caseId}
           docId={docId}

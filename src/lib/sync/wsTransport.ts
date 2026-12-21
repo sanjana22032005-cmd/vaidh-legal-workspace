@@ -15,15 +15,12 @@ import type {
   WorkingBlock,
   WorkingCopy,
 } from "@/lib/api/types";
+import type { PresenceEntry } from "./presence";
 import { restTransport } from "./restTransport";
 import type { SyncTransport } from "./transport";
 
-export interface PresenceUser {
-  user_id: string;
-  display_name: string;
-  role: CaseRole;
-  active_block_id: string | null;
-}
+/** One connection in the room, as the server lists it (see `presence.ts` for people). */
+export type PresenceUser = PresenceEntry;
 
 export type WsConnectionState =
   | "connecting"
@@ -115,6 +112,10 @@ const MAX_BACKOFF_MS = 8_000;
 const ACK_TIMEOUT_MS = 10_000;
 const PING_INTERVAL_MS = 25_000;
 const MAX_WS_FAILURES_BEFORE_FALLBACK = 3;
+/** A handshake that has neither opened nor failed by now is abandoned (REST carries on). */
+export const CONNECT_TIMEOUT_MS = 8_000;
+/** At most one `presence.cursor` per interval; the newest position wins. */
+export const CURSOR_MIN_INTERVAL_MS = 400;
 
 export function wsTransport(
   ref: BranchRef,
@@ -128,6 +129,13 @@ export function wsTransport(
   let attempts = 0;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let pingTimer: ReturnType<typeof setInterval> | null = null;
+  let connectTimer: ReturnType<typeof setTimeout> | null = null;
+  let cursorTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The block the reader is in, whether or not the server has been told yet. */
+  let wantedBlock: string | null = null;
+  /** What this connection last told the server; a new connection starts with no position. */
+  let sentBlock: string | null = null;
+  let lastCursorAt = 0;
   let lastReadyCopy: WorkingCopy | null = null;
   const pendingAcks = new Map<string, PendingAck>();
 
@@ -135,7 +143,40 @@ export function wsTransport(
     events.onConnectionState?.(state);
   };
 
+  const clearConnectTimer = () => {
+    if (connectTimer) {
+      clearTimeout(connectTimer);
+      connectTimer = null;
+    }
+  };
+
+  const clearCursorTimer = () => {
+    if (cursorTimer) {
+      clearTimeout(cursorTimer);
+      cursorTimer = null;
+    }
+  };
+
+  const flushCursor = () => {
+    cursorTimer = null;
+    if (!connected || socket?.readyState !== WebSocket.OPEN) return;
+    if (wantedBlock === sentBlock) return;
+    socket.send(JSON.stringify({ type: "presence.cursor", block_id: wantedBlock }));
+    sentBlock = wantedBlock;
+    lastCursorAt = Date.now();
+  };
+
+  /** Sends the wanted position now, or once the interval since the last send has passed. */
+  const scheduleCursor = () => {
+    if (cursorTimer || wantedBlock === sentBlock) return;
+    const wait = lastCursorAt + CURSOR_MIN_INTERVAL_MS - Date.now();
+    if (wait <= 0) flushCursor();
+    else cursorTimer = setTimeout(flushCursor, wait);
+  };
+
   const clearTimers = () => {
+    clearConnectTimer();
+    clearCursorTimer();
     if (reconnectTimer) {
       clearTimeout(reconnectTimer);
       reconnectTimer = null;
@@ -233,6 +274,8 @@ export function wsTransport(
       lastReadyCopy = copy;
       events.onReady?.(copy, presence);
       events.onPresence?.(presence);
+      // The server knows no position for a new connection: tell it where the reader is.
+      scheduleCursor();
       return;
     }
 
@@ -373,13 +416,42 @@ export function wsTransport(
     }
     socket = ws;
 
+    // A handshake that hangs (a proxy that swallows the upgrade) never fires onclose.
+    // Give it up, show the REST fallback at once, and keep retrying with the usual backoff.
+    clearConnectTimer();
+    connectTimer = setTimeout(() => {
+      connectTimer = null;
+      if (disposed || socket !== ws || connected) return;
+      socket = null;
+      // The abandoned socket must not report back, and must not stay open if it opens late.
+      ws.onopen = () => {
+        try {
+          ws.close(1000, "connect_timeout");
+        } catch {
+          // already closing
+        }
+      };
+      ws.onmessage = null;
+      ws.onerror = null;
+      ws.onclose = null;
+      try {
+        ws.close();
+      } catch {
+        // ignore a socket that cannot be closed while connecting
+      }
+      attempts = Math.max(attempts, MAX_WS_FAILURES_BEFORE_FALLBACK - 1);
+      scheduleReconnect();
+    }, CONNECT_TIMEOUT_MS);
+
     ws.onopen = () => {
       if (disposed || socket !== ws) {
         ws.close(1000);
         return;
       }
+      clearConnectTimer();
       connected = true;
       attempts = 0;
+      sentBlock = null;
       setState("connected");
       if (pingTimer) clearInterval(pingTimer);
       pingTimer = setInterval(() => {
@@ -398,8 +470,12 @@ export function wsTransport(
     };
 
     ws.onclose = (event) => {
-      if (socket === ws) socket = null;
+      // A late close from a socket that was already replaced changes nothing.
+      if (socket !== ws && socket !== null) return;
+      socket = null;
       connected = false;
+      clearConnectTimer();
+      clearCursorTimer();
       if (pingTimer) {
         clearInterval(pingTimer);
         pingTimer = null;
@@ -465,9 +541,9 @@ export function wsTransport(
       }
     },
     sendCursor(blockId) {
-      if (socket?.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ type: "presence.cursor", block_id: blockId }));
-      }
+      // Remembered while disconnected and sent after the next `ready`.
+      wantedBlock = blockId;
+      scheduleCursor();
     },
     async fetchWorkingCopy() {
       const copy = await fallback.fetchWorkingCopy();
