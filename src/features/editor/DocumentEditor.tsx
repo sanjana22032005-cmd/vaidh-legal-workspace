@@ -27,6 +27,8 @@ export interface DocumentEditorHandle {
   setBlocks(blocks: Block[]): void;
   /** Scrolls a block into view and marks it briefly. */
   showBlock(blockId: string): void;
+  /** Inserts text at the current cursor position, preserving TipTap undo/redo and live sync. */
+  insertAtCursor(text: string): boolean;
 }
 
 /** The paragraph the reader last clicked in, with the passage they selected inside it, if any. */
@@ -262,6 +264,12 @@ export const DocumentEditor = forwardRef<
         element.scrollIntoView({ behavior: "smooth", block: "center" });
         element.dataset["flash"] = "true";
         setTimeout(() => delete element.dataset["flash"], 1800);
+      },
+      insertAtCursor(text) {
+        if (!editor || !editor.isEditable) return false;
+        const clean = text.trim();
+        if (!clean) return false;
+        return editor.chain().focus().insertContent(clean).run();
       },
     }),
     [editor],

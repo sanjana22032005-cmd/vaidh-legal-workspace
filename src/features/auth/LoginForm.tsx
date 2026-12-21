@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -129,6 +130,16 @@ export function LoginForm({ onSignedIn }: { onSignedIn: () => void }) {
       </div>
 
       <GoogleSignInButton onSignedIn={onSignedIn} disabled={submit.pending} />
+
+      <p className="mt-6 text-center text-sm text-muted-foreground">
+        Don&apos;t have an account?{" "}
+        <Link
+          to="/register"
+          className="font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Create Account
+        </Link>
+      </p>
 
       {hints ? (
         <section aria-labelledby="demo-accounts" className="mt-8 rounded-lg border border-dashed border-input bg-paper/70 p-4">

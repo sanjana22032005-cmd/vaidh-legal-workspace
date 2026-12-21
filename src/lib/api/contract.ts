@@ -7,6 +7,13 @@
  * before any screen uses it. No method may exist without an endpoint in the contracts.
  */
 import type {
+  AcceptAiProposalResponse,
+  AiContextItem,
+  AiTaskRequest,
+  AiRequestStatus,
+  AiStatusResponse,
+  CreateAiContextItemRequest,
+  CreateAiRequestBody,
   CreateApprovalRequest,
   CreateApprovalResponse,
   CreateCorrectionRequest,
@@ -75,6 +82,8 @@ import type {
   LoginRequest,
   LoginResponse,
   MeResponse,
+  RegisterRequest,
+  RegisterResponse,
   Page,
   ContentDisposition,
   ReferenceCheckResponse,
@@ -111,6 +120,8 @@ export interface WithEtag<T> {
 export interface AuthApi {
   /** A1 · POST /auth/login */
   login(body: LoginRequest, options?: CallOptions): Promise<LoginResponse>;
+  /** POST /auth/register (public standalone guest registration) */
+  register(body: RegisterRequest, options?: CallOptions): Promise<RegisterResponse>;
   /** A2 · POST /auth/logout */
   logout(options?: CallOptions): Promise<void>;
   /** A3 · GET /auth/me */
@@ -343,6 +354,48 @@ export interface ReviewsApi {
   history(ref: ReviewRef, options?: CallOptions): Promise<{ items: ReviewHistoryItem[] }>;
 }
 
+export interface AiApi {
+  status(caseId: Uuid, options?: CallOptions): Promise<AiStatusResponse>;
+  createRequest(
+    ref: BranchRef,
+    body: CreateAiRequestBody,
+    options: IdempotentOptions,
+  ): Promise<AiTaskRequest>;
+  getRequest(caseId: Uuid, requestId: Uuid, options?: CallOptions): Promise<AiTaskRequest>;
+  listRequests(
+    caseId: Uuid,
+    query?: { branch_id?: Uuid; status?: AiRequestStatus },
+    options?: CallOptions,
+  ): Promise<{ items: AiTaskRequest[] }>;
+  cancelRequest(caseId: Uuid, requestId: Uuid, options?: CallOptions): Promise<AiTaskRequest>;
+  retryRequest(caseId: Uuid, requestId: Uuid, options: IdempotentOptions): Promise<AiTaskRequest>;
+  acceptProposal(
+    caseId: Uuid,
+    requestId: Uuid,
+    body: { change_note?: string },
+    options: IdempotentOptions,
+  ): Promise<AcceptAiProposalResponse>;
+  rejectProposal(
+    caseId: Uuid,
+    requestId: Uuid,
+    body: { reason?: string },
+    options?: CallOptions,
+  ): Promise<AiTaskRequest>;
+  listContextItems(caseId: Uuid, options?: CallOptions): Promise<{ items: AiContextItem[] }>;
+  createContextItem(
+    caseId: Uuid,
+    body: CreateAiContextItemRequest,
+    options?: CallOptions,
+  ): Promise<AiContextItem>;
+  deleteContextItem(caseId: Uuid, itemId: Uuid, options?: CallOptions): Promise<void>;
+  demoControl(
+    caseId: Uuid,
+    requestId: Uuid,
+    action: "release" | "redeliver_duplicate" | "redeliver_old_attempt",
+    options?: CallOptions,
+  ): Promise<{ delivered: boolean }>;
+}
+
 export interface SystemApi {
   /** H1 · GET /health */
   health(options?: CallOptions): Promise<HealthResponse>;
@@ -361,5 +414,6 @@ export interface VaidhApi {
   comments: CommentsApi;
   evidence: EvidenceApi;
   reviews: ReviewsApi;
+  ai: AiApi;
   system: SystemApi;
 }

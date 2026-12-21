@@ -11,6 +11,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.monitoring import capture_backend_exception
+
 logger = logging.getLogger(__name__)
 
 
@@ -71,6 +73,12 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(AppError)
     async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
+        if exc.status_code >= 500:
+            capture_backend_exception(
+                exc,
+                request_id=_request_id(request),
+                tags={"error_code": exc.code},
+            )
         return _error_response(
             request,
             exc.status_code,
@@ -94,6 +102,12 @@ def register_exception_handlers(app: FastAPI) -> None:
         fallback = "internal_error" if exc.status_code >= 500 else "bad_request"
         code = code_map.get(exc.status_code, fallback)
         message = str(exc.detail) if exc.status_code < 500 else "An unexpected error occurred."
+        if exc.status_code >= 500:
+            capture_backend_exception(
+                exc,
+                request_id=_request_id(request),
+                tags={"error_code": code},
+            )
         return _error_response(request, exc.status_code, code, message)
 
     @app.exception_handler(RequestValidationError)
@@ -110,7 +124,9 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
-        logger.exception("Unhandled error request_id=%s", _request_id(request), exc_info=exc)
+        rid = _request_id(request)
+        logger.exception("Unhandled error request_id=%s", rid, exc_info=exc)
+        capture_backend_exception(exc, request_id=rid)
         return _error_response(
             request,
             500,

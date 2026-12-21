@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { captureFrontendException } from "../lib/monitoring";
 import { NotFoundScreen } from "@/components/feedback/states";
 import { Toaster } from "@/components/ui/sonner";
 import { SessionProvider } from "@/features/auth/session";
@@ -29,6 +30,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    captureFrontendException(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
   return (

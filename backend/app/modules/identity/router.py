@@ -5,15 +5,15 @@ from __future__ import annotations
 import ipaddress
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.core.db import get_db
 from app.core.errors import AppError
 from app.core.rate_limit import rate_limiter
-from app.core.security import verify_csrf_token
-from app.modules.identity import service
+from app.core.security import generate_opaque_token, verify_csrf_token
+from app.modules.identity import google_oauth, service
 from app.modules.identity.policy import CasePolicy
 from app.modules.identity.schemas import (
     CaseDetailResponse,
@@ -30,6 +30,8 @@ from app.modules.identity.schemas import (
     MeResponse,
     RedeemInvitationRequest,
     RedeemInvitationResponse,
+    RegisterRequest,
+    RegisterResponse,
     UpdateCaseRequest,
     UpdateMemberRequest,
 )
@@ -167,6 +169,186 @@ async def me_endpoint(
     db: AsyncSession = Depends(get_db),
 ) -> MeResponse:
     return await service.get_me(db, ctx=ctx)
+
+
+@auth_router.post(
+    "/register",
+    response_model=RegisterResponse,
+    status_code=201,
+    summary="Register a new standalone guest account (no firm or case access granted)",
+)
+async def register_endpoint(
+    payload: RegisterRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> RegisterResponse:
+    return await service.register_user(
+        db,
+        full_name=payload.full_name,
+        email=payload.email,
+        password=payload.password,
+        ip=_client_ip(request),
+        request_id=_request_id(request),
+    )
+
+
+@auth_router.get(
+    "/google/status",
+    summary="Non-secret Google OAuth configuration status",
+)
+async def google_oauth_status_endpoint() -> dict[str, bool]:
+    settings = get_settings()
+    return {"configured": settings.google_oauth_configured}
+
+
+def _start_google_oauth_response(intent: str) -> Response:
+    settings = get_settings()
+    if not settings.google_oauth_configured:
+        raise AppError(
+            status_code=503,
+            code="google_oauth_not_configured",
+            message="Google OAuth is not configured on the backend.",
+        )
+    safe_intent = "register" if intent == "register" else "login"
+    state = generate_opaque_token(24)
+    nonce = generate_opaque_token(24)
+    verifier, challenge = google_oauth.generate_pkce_pair()
+    signed = google_oauth.sign_oauth_state(
+        state=state,
+        nonce=nonce,
+        code_verifier=verifier,
+        secret=settings.session_secret,
+        intent=safe_intent,
+    )
+    auth_url = google_oauth.build_google_auth_url(
+        client_id=settings.google_client_id.strip(),
+        redirect_uri=settings.google_oauth_redirect_uri.strip(),
+        state=state,
+        nonce=nonce,
+        code_challenge=challenge,
+    )
+    resp = RedirectResponse(url=auth_url, status_code=302)
+    resp.set_cookie(
+        key=google_oauth.OAUTH_STATE_COOKIE,
+        value=signed,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        path="/api/v1/auth/google",
+        max_age=google_oauth.OAUTH_STATE_TTL_SECONDS,
+    )
+    return resp
+
+
+@auth_router.get(
+    "/google",
+    summary="Start Google OAuth 2.0 Authorization Code + PKCE flow",
+)
+async def google_oauth_root_endpoint(
+    intent: str = Query(default="login"),
+) -> Response:
+    return _start_google_oauth_response(intent)
+
+
+@auth_router.get(
+    "/google/start",
+    summary="Start Google OAuth 2.0 Authorization Code + PKCE flow (alias)",
+)
+async def google_oauth_start_endpoint(
+    intent: str = Query(default="login"),
+) -> Response:
+    return _start_google_oauth_response(intent)
+
+
+@auth_router.get(
+    "/google/callback",
+    summary="Google OAuth callback validating state, PKCE, nonce, and ID token",
+)
+async def google_oauth_callback_endpoint(
+    request: Request,
+    code: str | None = Query(default=None),
+    state: str | None = Query(default=None),
+    error: str | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    settings = get_settings()
+
+    def _clear_oauth_cookie(r: RedirectResponse) -> RedirectResponse:
+        r.delete_cookie(
+            key=google_oauth.OAUTH_STATE_COOKIE,
+            httponly=True,
+            samesite="lax",
+            secure=settings.cookie_secure,
+            path="/api/v1/auth/google",
+        )
+        return r
+
+    def _redirect_error(reason: str, target_path: str = "/login") -> RedirectResponse:
+        return _clear_oauth_cookie(
+            RedirectResponse(url=f"{target_path}?google_error={reason}", status_code=302)
+        )
+
+    if not settings.google_oauth_configured:
+        return _redirect_error("not_configured")
+    cookie_val = request.cookies.get(google_oauth.OAUTH_STATE_COOKIE)
+    state_payload = (
+        google_oauth.verify_oauth_state(
+            cookie_val, expected_state=state, secret=settings.session_secret
+        )
+        if state
+        else None
+    )
+    target_path = (
+        "/register" if state_payload and state_payload.get("i") == "register" else "/login"
+    )
+
+    if error:
+        return _redirect_error(
+            "cancelled" if error == "access_denied" else "provider_error", target_path
+        )
+    if not code or not state or state_payload is None:
+        return _redirect_error("unknown", target_path)
+
+    intent = "register" if state_payload.get("i") == "register" else "login"
+
+    try:
+        raw_id_token = await google_oauth.exchange_code_for_id_token(
+            code=code,
+            client_id=settings.google_client_id.strip(),
+            client_secret=settings.google_client_secret.strip(),
+            redirect_uri=settings.google_oauth_redirect_uri.strip(),
+            code_verifier=str(state_payload["v"]),
+        )
+        claims = google_oauth.verify_google_id_token_claims(
+            raw_id_token,
+            client_id=settings.google_client_id.strip(),
+            expected_nonce=str(state_payload["n"]),
+        )
+    except Exception:
+        return _redirect_error("provider_error", target_path)
+
+    outcome, payload_val = await service.handle_google_oauth_identity(
+        db,
+        google_sub=str(claims["sub"]),
+        verified_email=str(claims["email"]),
+        display_name=str(claims.get("name") or ""),
+        intent=intent,
+        existing_cookie_token=request.cookies.get(settings.session_cookie_name),
+        user_agent=request.headers.get("User-Agent"),
+        ip=_client_ip(request),
+        request_id=_request_id(request),
+    )
+    if outcome == "error":
+        return _redirect_error(payload_val or "unknown", target_path)
+    if outcome == "registered":
+        return _clear_oauth_cookie(
+            RedirectResponse(url="/register?google_registered=1", status_code=302)
+        )
+
+    assert payload_val is not None
+    resp = _clear_oauth_cookie(RedirectResponse(url="/dashboard", status_code=302))
+    _set_session_cookie(resp, payload_val)
+    return resp
 
 
 # ---------------------------------------------------------------------------

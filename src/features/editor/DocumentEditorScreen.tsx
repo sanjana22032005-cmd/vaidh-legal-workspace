@@ -11,6 +11,7 @@ import {
   MessageSquarePlus,
   Save,
   ShieldAlert,
+  Sparkles,
   GitPullRequestArrow,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -34,6 +35,7 @@ import { blocksWithPeople } from "@/lib/sync/presence";
 import { cn } from "@/lib/utils";
 import { DocumentEditor, type BlockAnchor, type DocumentEditorHandle } from "./DocumentEditor";
 import { EditConflictsPanel } from "./EditConflictsPanel";
+import { EditorAiPanel } from "./EditorAiPanel";
 import { SaveVersionDialog } from "./SaveVersionDialog";
 import { useBranchSync } from "./useBranchSync";
 
@@ -142,18 +144,22 @@ function BranchEditor({
   setActiveBlock: (blockId: string | null) => void;
 }) {
   const me = useMe();
+  const { detail: caseDetail } = useCase();
   // The list is only true while the socket is open: a list from before a drop is not shown.
   const connected = snapshot.connection === "connected";
   const presence = snapshot.presence;
   const people = useMemo(() => (connected ? presence : []), [connected, presence]);
   const canEdit = useCan("doc.edit");
   const canComment = useCan("doc.comment");
+  const canUseAi = useCan("ai.use");
   const editorRef = useRef<DocumentEditorHandle>(null);
   const [saveOpen, setSaveOpen] = useState(false);
   /** Set while "Save a version first" is in progress: switch once the version is saved. */
   const [switchAfterSave, setSwitchAfterSave] = useState(false);
   const [anchor, setAnchor] = useState<BlockAnchor | null>(null);
   const [composeRequest, setComposeRequest] = useState(0);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiCaptureRequest, setAiCaptureRequest] = useState(0);
   const [marks, setMarks] = useState<{ counts: Record<string, number>; active: string | null }>({ counts: {}, active: null });
   const onMarks = useCallback(
     (counts: Record<string, number>, active: string | null) => setMarks({ counts, active }),
@@ -295,6 +301,20 @@ function BranchEditor({
                   ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  {canUseAi ? (
+                    <Button
+                      variant={aiOpen ? "secondary" : "outline"}
+                      size="sm"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        setAiOpen(true);
+                        setAiCaptureRequest((n) => n + 1);
+                      }}
+                      title="Open Gemini AI Assistant for the selected passage"
+                    >
+                      <Sparkles aria-hidden className="text-brass" /> AI Assistant
+                    </Button>
+                  ) : null}
                   {canComment ? (
                     <Button
                       variant="outline"
@@ -323,6 +343,27 @@ function BranchEditor({
         </div>
 
         <aside className="space-y-6">
+          {aiOpen ? (
+            <EditorAiPanel
+              branchRef={branchRef}
+              branchName={live.name}
+              headVersion={live.head_version}
+              anchor={anchor}
+              getBlocks={getBlocks}
+              canUse={canUseAi}
+              editable={editable}
+              aiEnabled={caseDetail.ai_enabled}
+              restricted={caseDetail.restricted}
+              captureRequest={aiCaptureRequest}
+              onClose={() => setAiOpen(false)}
+              onShowBlock={showBlock}
+              beforeAccept={async () => {
+                await client.flush();
+              }}
+              onAccepted={() => client.refresh()}
+              onInsertAtCursor={(text) => editorRef.current?.insertAtCursor(text) ?? false}
+            />
+          ) : null}
           <EditConflictsPanel
             branchRef={branchRef}
             userId={me.user.id}

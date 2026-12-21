@@ -1,8 +1,10 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
+import { initFrontendSentry } from "./lib/monitoring";
 import { routeTree } from "./routeTree.gen";
 
 export const getRouter = () => {
+  initFrontendSentry();
   // One client per request: a module-level QueryClient leaks cached data between SSR requests.
   const queryClient = new QueryClient();
 

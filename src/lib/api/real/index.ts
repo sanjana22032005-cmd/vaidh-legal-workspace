@@ -1,5 +1,6 @@
 import type { VaidhApi } from "../contract";
 import { realAuditApi, realInvitationsApi, realMembersApi } from "./access";
+import { realAiApi } from "./ai";
 import { realAuthApi } from "./auth";
 import { realCasesApi } from "./cases";
 import { realBranchesApi, realCommentsApi, realDocumentsApi } from "./documents";
@@ -22,5 +23,6 @@ export const realApi: VaidhApi = {
   comments: realCommentsApi,
   evidence: realEvidenceApi,
   reviews: realReviewsApi,
+  ai: realAiApi,
   system: realSystemApi,
 };

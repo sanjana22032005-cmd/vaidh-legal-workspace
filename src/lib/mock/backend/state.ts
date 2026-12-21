@@ -58,7 +58,7 @@ export interface SourceRecord extends SourceSeed {
 }
 
 export interface MockState {
-  firms: readonly FirmRecord[];
+  firms: FirmRecord[];
   users: UserRecord[];
   /** Passwords of accounts created by redeeming an invitation; everyone else uses the sample password. */
   passwords: Map<Uuid, string>;
@@ -120,7 +120,7 @@ export function getState(): MockState {
   if (state) return state;
   const invitations = invitationSeeds(FIRM_A, Date.now());
   state = {
-    firms,
+    firms: firms.map((f) => ({ ...f })),
     users: users.map((u) => ({ ...u })),
     passwords: new Map(),
     invitations,

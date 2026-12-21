@@ -23,12 +23,19 @@ CASE_FIRM_B = str(CASE_UUIDS["B-MATTER-001"])
 class _AsgiWsSession:
     """Minimal in-loop ASGI WebSocket harness (avoids cross-loop asyncpg issues)."""
 
-    def __init__(self, path: str, cookie_value: str | None) -> None:
+    def __init__(
+        self,
+        path: str,
+        cookie_value: str | None,
+        extra_headers: list[tuple[bytes, bytes]] | None = None,
+    ) -> None:
         self.in_q: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
         self.out_q: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
         headers = []
         if cookie_value is not None:
             headers.append((b"cookie", f"{COOKIE_NAME}={cookie_value}".encode("latin-1")))
+        if extra_headers:
+            headers.extend(extra_headers)
         scope = {
             "type": "websocket",
             "asgi": {"version": "3.0", "spec_version": "2.3"},
@@ -366,3 +373,196 @@ async def test_ws_auth_isolation_collab_dedupe_offline_and_revocation() -> None:
         await collaboration_hub.reset_all()
         for c in (maya, arjun, kabir, leena):
             await c.aclose()
+
+
+async def test_ws_concurrent_ops_preserve_both_edits_no_lost_update() -> None:
+    """Regression: two simultaneous WS ops.submit frames against the same branch must serialize.
+
+    Previously _authorize_ws_branch populated Branch in the SQLAlchemy identity map before
+    submit_edit_op called SELECT ... FOR UPDATE without populate_existing=True, causing both
+    concurrent ops to commit the same applied_version and silently overwrite one edit.
+    """
+    await collaboration_hub.reset_all()
+    maya, maya_csrf, maya_cookie = await _login("maya@mehtarao.example")
+    arjun, _, arjun_cookie = await _login("arjun@mehtarao.example")
+    try:
+        uid = uuid.uuid4().hex[:6]
+        case_resp = await maya.post(
+            "/api/v1/cases",
+            headers={"X-CSRF-Token": maya_csrf, "Idempotency-Key": f"wsc-{uid}"},
+            json={
+                "client_name": "WS Concurrency",
+                "external_ref": f"WSC-{uid}",
+                "name": f"WS Concurrency Case {uid}",
+                "restricted": False,
+            },
+        )
+        assert case_resp.status_code == 201
+        case_id = case_resp.json()["id"]
+
+        grant = await maya.post(
+            f"/api/v1/cases/{case_id}/members",
+            headers={"X-CSRF-Token": maya_csrf},
+            json={"user_email": "arjun@mehtarao.example", "role": "editor"},
+        )
+        assert grant.status_code == 201
+
+        doc_resp = await maya.post(
+            f"/api/v1/cases/{case_id}/documents",
+            headers={"X-CSRF-Token": maya_csrf, "Idempotency-Key": f"wscd-{uid}"},
+            json={"mode": "blank", "title": "Concurrent Draft", "folder_path": "Drafts"},
+        )
+        assert doc_resp.status_code == 201
+        doc_id = doc_resp.json()["document"]["id"]
+        branch_id = doc_resp.json()["main_branch"]["id"]
+
+        # Seed two distinct blocks first
+        b1_id = str(uuid.uuid4())
+        b2_id = str(uuid.uuid4())
+        wc0 = await maya.get(
+            f"/api/v1/cases/{case_id}/documents/{doc_id}/branches/{branch_id}/working-copy"
+        )
+        assert wc0.status_code == 200
+        first_bid = wc0.json()["blocks"][0]["block_id"]
+        seed_op = await maya.post(
+            f"/api/v1/cases/{case_id}/documents/{doc_id}/branches/{branch_id}/ops",
+            headers={"X-CSRF-Token": maya_csrf},
+            json={
+                "client_id": str(uuid.uuid4()),
+                "op_id": str(uuid.uuid4()),
+                "base_version": wc0.json()["working_version"],
+                "changes": [
+                    {
+                        "block_id": b1_id,
+                        "action": "insert",
+                        "base_rev": 0,
+                        "after_block_id": first_bid,
+                        "block": _para(b1_id, "Block One Initial"),
+                    },
+                    {
+                        "block_id": b2_id,
+                        "action": "insert",
+                        "base_rev": 0,
+                        "after_block_id": b1_id,
+                        "block": _para(b2_id, "Block Two Initial"),
+                    },
+                ],
+            },
+        )
+        assert seed_op.status_code == 200
+        wc1 = (
+            await maya.get(
+                f"/api/v1/cases/{case_id}/documents/{doc_id}/branches/{branch_id}/working-copy"
+            )
+        ).json()
+        base_ver = wc1["working_version"]
+        rev_b1 = next(b["rev"] for b in wc1["blocks"] if b["block_id"] == b1_id)
+        rev_b2 = next(b["rev"] for b in wc1["blocks"] if b["block_id"] == b2_id)
+
+        ws_path = f"/api/v1/ws/cases/{case_id}/documents/{doc_id}/branches/{branch_id}"
+        ws_maya = _AsgiWsSession(ws_path, maya_cookie)
+        ws_arjun = _AsgiWsSession(ws_path, arjun_cookie)
+        assert (await ws_maya.start())["type"] == "websocket.accept"
+        assert (await ws_arjun.start())["type"] == "websocket.accept"
+        await ws_maya.recv_until("ready")
+        await ws_arjun.recv_until("ready")
+
+        # Fire two simultaneous WS ops.submit frames against the same base_version
+        op_maya = {
+            "type": "ops.submit",
+            "client_id": str(uuid.uuid4()),
+            "op_id": str(uuid.uuid4()),
+            "base_version": base_ver,
+            "changes": [
+                {
+                    "block_id": b1_id,
+                    "action": "update",
+                    "base_rev": rev_b1,
+                    "block": _para(b1_id, "Maya Concurrent Edit"),
+                }
+            ],
+        }
+        op_arjun = {
+            "type": "ops.submit",
+            "client_id": str(uuid.uuid4()),
+            "op_id": str(uuid.uuid4()),
+            "base_version": base_ver,
+            "changes": [
+                {
+                    "block_id": b2_id,
+                    "action": "update",
+                    "base_rev": rev_b2,
+                    "block": _para(b2_id, "Arjun Concurrent Edit"),
+                }
+            ],
+        }
+        await asyncio.gather(ws_maya.send_json(op_maya), ws_arjun.send_json(op_arjun))
+        ack_maya, ack_arjun = await asyncio.gather(
+            ws_maya.recv_until("ack"),
+            ws_arjun.recv_until("ack"),
+        )
+
+        # Versions MUST be strictly distinct and monotonic (base_ver+1, base_ver+2)
+        applied_versions = sorted([ack_maya["applied_version"], ack_arjun["applied_version"]])
+        assert applied_versions == [base_ver + 1, base_ver + 2], (ack_maya, ack_arjun)
+
+        # PostgreSQL working copy MUST contain BOTH edits (zero lost update!)
+        wc_final = (
+            await maya.get(
+                f"/api/v1/cases/{case_id}/documents/{doc_id}/branches/{branch_id}/working-copy"
+            )
+        ).json()
+        assert wc_final["working_version"] == base_ver + 2
+        texts = {
+            b["block_id"]: "".join(r["text"] for r in b["runs"]) for b in wc_final["blocks"]
+        }
+        assert texts[b1_id] == "Maya Concurrent Edit"
+        assert texts[b2_id] == "Arjun Concurrent Edit"
+
+        await ws_maya.close()
+        await ws_arjun.close()
+    finally:
+        await collaboration_hub.reset_all()
+        for c in (maya, arjun):
+            await c.aclose()
+
+
+async def test_ws_rejects_disallowed_cross_site_origin() -> None:
+    """Regression: CSWSH protection rejects foreign Origin headers with close code 4403."""
+    from app.modules.collaboration.router import _is_allowed_ws_origin
+
+    class _FakeWs:
+        def __init__(self, headers: dict[str, str]) -> None:
+            self.headers = headers
+
+    allowed = ["http://localhost:3000"]
+    assert _is_allowed_ws_origin(_FakeWs({}), allowed) is True
+    assert _is_allowed_ws_origin(_FakeWs({"origin": "http://localhost:3000"}), allowed) is True
+    assert (
+        _is_allowed_ws_origin(
+            _FakeWs({"origin": "http://127.0.0.1:3000", "host": "127.0.0.1:3000"}), allowed
+        )
+        is True
+    )
+    assert (
+        _is_allowed_ws_origin(
+            _FakeWs({"origin": "https://evil.example", "host": "127.0.0.1:3000"}), allowed
+        )
+        is False
+    )
+
+    maya, _, maya_cookie = await _login("maya@mehtarao.example")
+    try:
+        ws_evil = _AsgiWsSession(
+            "/api/v1/ws/cases/00000000-0000-0000-0000-000000000001"
+            "/documents/00000000-0000-0000-0000-000000000002"
+            "/branches/00000000-0000-0000-0000-000000000003",
+            maya_cookie,
+            extra_headers=[(b"origin", b"https://evil.example"), (b"host", b"127.0.0.1:3000")],
+        )
+        msg = await ws_evil.start()
+        assert msg.get("type") == "websocket.close"
+        assert msg.get("code") == 4403
+        await ws_evil.close()
+    finally:
+        await maya.aclose()

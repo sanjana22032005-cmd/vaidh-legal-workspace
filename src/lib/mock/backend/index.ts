@@ -6,6 +6,7 @@
 import type { VaidhApi } from "@/lib/api/contract";
 import { mockAuditApi } from "./audit";
 import { auditedBranches, auditedComments, auditedDocuments, auditedEvidence, auditedReviews, auditedSources } from "./audited";
+import { mockAiApi } from "./ai";
 import { mockAuthApi } from "./auth";
 import { mockInvitationsApi } from "./invitations";
 import { mockMembersApi } from "./members";
@@ -32,6 +33,7 @@ export const mockApi: VaidhApi = {
   comments: auditedComments(mockCommentsApi),
   evidence: auditedEvidence(mockEvidenceApi),
   reviews: auditedReviews(mockReviewsApi),
+  ai: mockAiApi,
   system: {
     async health(options) {
       await delay(options?.signal);

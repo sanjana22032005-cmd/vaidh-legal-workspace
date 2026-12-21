@@ -35,6 +35,14 @@ export type GoogleSignInOutcome =
 export type GoogleSignInFailure =
   /** The Google account does not belong to a Vaidh user. */
   | "no_account"
+  /** An account with this email already exists on the registration flow. */
+  | "account_exists"
+  /** An account with this email uses password sign-in; auto-linking is blocked for safety. */
+  | "account_exists_password"
+  /** The matching account is disabled. */
+  | "account_disabled"
+  /** The Google subject ID does not match the existing record. */
+  | "account_mismatch"
   /** Google could not be reached or returned an error. */
   | "provider_error"
   /** Anything else. */
@@ -59,6 +67,36 @@ export async function startGoogleSignIn(): Promise<GoogleSignInOutcome> {
   return { kind: "not_configured" };
 }
 
+/** Query the backend for live Google OAuth configuration status (non-secret). */
+export async function checkGoogleSignInConfigured(apiBaseUrl: string): Promise<boolean> {
+  try {
+    const resp = await fetch(`${apiBaseUrl}/auth/google/status`, {
+      credentials: "same-origin",
+    });
+    if (!resp.ok) return false;
+    const data = (await resp.json()) as { configured?: unknown };
+    return data.configured === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Parse ?google_error=... query param returned by the OAuth callback redirect. */
+export function parseGoogleOAuthErrorParam(
+  raw: string | null,
+): Exclude<GoogleSignInOutcome, { kind: "signed_in" }> | null {
+  if (!raw) return null;
+  if (raw === "cancelled") return { kind: "cancelled" };
+  if (raw === "not_configured") return { kind: "not_configured" };
+  if (raw === "no_account") return { kind: "failed", reason: "no_account" };
+  if (raw === "account_exists") return { kind: "failed", reason: "account_exists" };
+  if (raw === "account_exists_password") return { kind: "failed", reason: "account_exists_password" };
+  if (raw === "account_disabled") return { kind: "failed", reason: "account_disabled" };
+  if (raw === "account_mismatch") return { kind: "failed", reason: "account_mismatch" };
+  if (raw === "provider_error") return { kind: "failed", reason: "provider_error" };
+  return { kind: "failed", reason: "unknown" };
+}
+
 /** The notice under the button for an attempt that did not sign anyone in. */
 export function googleSignInNotice(outcome: Exclude<GoogleSignInOutcome, { kind: "signed_in" }>): {
   tone: "info" | "error";
@@ -77,7 +115,27 @@ export function googleSignInNotice(outcome: Exclude<GoogleSignInOutcome, { kind:
         case "no_account":
           return {
             tone: "error",
-            text: "This Google account is not linked to a Vaidh account. Ask your firm to add you, or use your email and password.",
+            text: "No Vaidh account matches this Google account. Create an account first, or sign in with your firm email.",
+          };
+        case "account_exists":
+          return {
+            tone: "error",
+            text: "An account with this email address already exists. Sign in instead.",
+          };
+        case "account_exists_password":
+          return {
+            tone: "error",
+            text: "An account with this email uses a password. For security, automatic Google linking is disabled — sign in with your email and password.",
+          };
+        case "account_disabled":
+          return {
+            tone: "error",
+            text: "This account is currently disabled. Contact your administrator.",
+          };
+        case "account_mismatch":
+          return {
+            tone: "error",
+            text: "This email is associated with a different Google identity and cannot be signed in automatically.",
           };
         case "provider_error":
           return {

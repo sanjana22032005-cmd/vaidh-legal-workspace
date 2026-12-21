@@ -41,6 +41,55 @@ export const mockAuthApi: AuthApi = {
     return { user: userRef(user), firm: firmRef(user), csrf_token };
   },
 
+  async register(body, options) {
+    await delay(options?.signal);
+    const s = getState();
+    const fullName = body.full_name.trim();
+    const email = body.email.trim().toLowerCase();
+    if (!fullName) fail(422, "validation_error", "Full name is required.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      fail(422, "validation_error", "Enter a valid email address.");
+    }
+    if (
+      body.password.length < 10 ||
+      !/[a-z]/.test(body.password) ||
+      !/[A-Z]/.test(body.password) ||
+      !/\d/.test(body.password)
+    ) {
+      fail(
+        422,
+        "validation_error",
+        "Password must be at least 10 characters with uppercase, lowercase, and a number.",
+      );
+    }
+    if (body.password !== body.confirm_password) {
+      fail(422, "validation_error", "Passwords do not match.");
+    }
+    if (s.users.some((u) => u.email === email)) {
+      fail(409, "email_already_registered", "An account with this email address already exists.");
+    }
+    const id = `mock-user-${s.users.length + 1}`;
+    const firmId = `mock-firm-${s.firms.length + 1}`;
+    const firm = { id: firmId, name: `${fullName}'s Workspace`, slug: `ws-${id}` };
+    s.firms.push(firm);
+    const user: UserRecord = {
+      id,
+      firm_id: firmId,
+      firm_role: "guest",
+      email,
+      display_name: fullName,
+      status: "active",
+    };
+    s.users.push(user);
+    s.passwords.set(id, body.password);
+    return {
+      user: userRef(user),
+      firm: { id: firm.id, name: firm.name, firm_role: "guest" },
+      activation_required: false,
+      message: "Your account has been created. You can now sign in with your email and password.",
+    };
+  },
+
   async logout(options) {
     await delay(options?.signal);
     requireUser();

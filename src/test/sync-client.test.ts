@@ -278,4 +278,70 @@ describe("block model", () => {
     ];
     expect(docToBlocks(blocksToDoc(blocks))).toEqual(blocks);
   });
+
+  it("refreshes the working copy when an ack jumps across an unseen version gap", async () => {
+    const serverBlocks: WorkingBlock[] = [p("a", "One", 1), p("b", "Two", 1)];
+    let fetchCount = 0;
+    const transport: SyncTransport = {
+      async fetchWorkingCopy() {
+        fetchCount += 1;
+        return {
+          branch: {
+            id: "br",
+            document_id: "doc",
+            name: "main",
+            is_default: true,
+            head_revision_id: "rev1",
+            head_version: 1,
+            working_version: fetchCount === 1 ? 1 : 3,
+            saved_version: 1,
+            dirty: fetchCount > 1,
+            created_from_revision_id: "rev1",
+            created_by: { id: "u1", display_name: "Test User" },
+            created_at: "2026-12-21T00:00:00Z",
+          },
+          blocks:
+            fetchCount === 1
+              ? serverBlocks
+              : [p("a", "One edited", 3), p("b", "Other user edit", 2)],
+          working_version: fetchCount === 1 ? 1 : 3,
+          saved_version: 1,
+          head_revision_id: "rev1",
+          mode: "edit",
+          role: "editor",
+          membership_version: 1,
+        };
+      },
+      async submitOp(op) {
+        // Simulate another editor having committed version 2 before our op became version 3.
+        return {
+          status: "applied",
+          duplicate: false,
+          applied_version: 3,
+          working_version: 3,
+          applied_block_ids: op.changes.map((c) => c.block_id),
+          conflicts: [],
+        };
+      },
+    };
+    const client = new SyncClient({
+      transport,
+      storage: memoryStorage(),
+      clientId: "c-gap",
+      debounceMs: 0,
+    });
+    const remoteEvents: Block[][] = [];
+    client.onRemoteContent((b) => remoteEvents.push(b));
+    await client.start();
+    client.setLocal([p("a", "One edited"), p("b", "Two")]);
+    await client.flush();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(fetchCount).toBeGreaterThanOrEqual(2);
+    expect(client.getBlocks().map((b) => b.runs.map((r) => r.text).join(""))).toEqual([
+      "One edited",
+      "Other user edit",
+    ]);
+    expect(remoteEvents.length).toBeGreaterThanOrEqual(1);
+    client.dispose();
+  });
 });

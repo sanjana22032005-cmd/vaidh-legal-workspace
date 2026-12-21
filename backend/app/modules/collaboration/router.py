@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from typing import Any
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
@@ -108,6 +109,20 @@ def _ready_payload(
     }
 
 
+def _is_allowed_ws_origin(websocket: WebSocket, allowed_origins: list[str]) -> bool:
+    """Block Cross-Site WebSocket Hijacking (CSWSH) when an Origin header is supplied."""
+    origin = websocket.headers.get("origin")
+    if not origin:
+        # Non-browser WebSocket clients omit Origin; session cookie auth still applies.
+        return True
+    normalized = origin.strip().rstrip("/").lower()
+    if normalized in {o.strip().rstrip("/").lower() for o in allowed_origins if o.strip()}:
+        return True
+    host = (websocket.headers.get("host") or "").strip().lower()
+    parsed = urlparse(normalized)
+    return bool(host and parsed.scheme in {"http", "https"} and parsed.netloc == host)
+
+
 @collab_router.websocket(
     "/ws/cases/{case_id}/documents/{document_id}/branches/{branch_id}"
 )
@@ -119,6 +134,9 @@ async def branch_collab_ws(
 ) -> None:
     """Native FastAPI WebSocket endpoint for branch editing, presence, and offline recovery."""
     settings = get_settings()
+    if not _is_allowed_ws_origin(websocket, settings.cors_origin_list):
+        await websocket.close(code=4403, reason="origin_not_allowed")
+        return
     raw_token = websocket.cookies.get(settings.session_cookie_name)
     factory = get_session_factory()
 
@@ -267,6 +285,7 @@ async def branch_collab_ws(
                         return
 
                     fresh_access, _doc, _branch = reauthz
+                    session.expire(_branch)
                     client.role = fresh_access.role
                     client.membership_version = fresh_access.membership.membership_version
 

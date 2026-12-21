@@ -174,7 +174,7 @@ async def _get_branch_or_404(
         Branch.id == parsed_branch_id,
     )
     if for_update:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     branch = await session.scalar(stmt)
     if branch is None:
         raise AppError(status_code=404, code="not_found", message="Resource not found.")

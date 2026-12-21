@@ -1,9 +1,13 @@
 import { AlertCircle, Info, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { API_MODE } from "@/lib/api";
+import { API_BASE_URL } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 import {
+  checkGoogleSignInConfigured,
   GOOGLE_SIGN_IN_CONFIGURED,
   googleSignInNotice,
+  parseGoogleOAuthErrorParam,
   startGoogleSignIn,
   type GoogleSignInStatus,
 } from "./googleSignIn";
@@ -39,23 +43,47 @@ function GoogleLogo() {
 }
 
 /**
- * "Continue with Google". The second sign-in method beside email and password.
- * It never signs anyone in by itself: success means the backend set the session
- * cookie, after which the session is read with GET /auth/me like any other sign-in.
+ * "Continue with Google". Queries backend configuration in real mode; starts the
+ * server-side Authorization Code + PKCE flow when configured.
  */
 export function GoogleSignInButton({
   onSignedIn,
   disabled = false,
+  intent = "login",
 }: {
   onSignedIn: () => void;
   disabled?: boolean;
+  intent?: "login" | "register";
 }) {
   const { refresh } = useSession();
+  const [configured, setConfigured] = useState(GOOGLE_SIGN_IN_CONFIGURED);
   const [status, setStatus] = useState<GoogleSignInStatus>({ phase: "idle" });
   const busy = status.phase === "starting" || status.phase === "completing";
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const oauthOutcome = parseGoogleOAuthErrorParam(params.get("google_error"));
+    if (oauthOutcome) {
+      setStatus({ phase: "done", outcome: oauthOutcome });
+    }
+    if (API_MODE !== "real") return;
+    let active = true;
+    void checkGoogleSignInConfigured(API_BASE_URL).then((ok) => {
+      if (active) setConfigured(ok);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   async function onClick() {
     if (busy) return;
+    if (API_MODE === "real" && configured && typeof window !== "undefined") {
+      setStatus({ phase: "starting" });
+      window.location.assign(`${API_BASE_URL}/auth/google?intent=${intent}`);
+      return;
+    }
     setStatus({ phase: "starting" });
     try {
       const outcome = await startGoogleSignIn();
@@ -110,9 +138,11 @@ export function GoogleSignInButton({
             )}
             {notice.text}
           </p>
-        ) : !GOOGLE_SIGN_IN_CONFIGURED ? (
+        ) : !configured ? (
           <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
-            <span className="rounded-[5px] border border-dashed border-input px-1.5 py-0.5 font-medium">Not yet configured</span>
+            <span className="rounded-[5px] border border-dashed border-input px-1.5 py-0.5 font-medium">
+              Not yet configured
+            </span>
             Use your email and password for now.
           </p>
         ) : null}

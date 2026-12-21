@@ -16,6 +16,10 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
+    build: {
+      // Generate .map files for Sentry upload in CI without exposing sourceMappingURL publicly.
+      sourcemap: "hidden",
+    },
     server: {
       proxy: {
         "/api/v1": {

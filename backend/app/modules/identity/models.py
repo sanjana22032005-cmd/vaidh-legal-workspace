@@ -50,6 +50,7 @@ class User(Base):
     __table_args__ = (
         CheckConstraint("firm_role IN ('partner','member','guest')", name="firm_role"),
         CheckConstraint("status IN ('active','disabled')", name="status"),
+        CheckConstraint("auth_provider IN ('password','google')", name="auth_provider"),
         UniqueConstraint("id", "firm_id", name="uq_users_id_firm_id"),
         Index("ix_users_firm_id", "firm_id"),
     )
@@ -69,6 +70,10 @@ class User(Base):
     email: Mapped[str] = mapped_column(CITEXT, nullable=False, unique=True)
     display_name: Mapped[str] = mapped_column(Text, nullable=False)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    auth_provider: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'password'")
+    )
+    google_sub: Mapped[str | None] = mapped_column(Text, nullable=True, unique=True)
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'active'"))
     password_changed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")

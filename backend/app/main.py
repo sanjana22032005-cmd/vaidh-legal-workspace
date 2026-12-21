@@ -13,6 +13,8 @@ from app.config import get_settings
 from app.core.db import dispose_engine
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
+from app.core.monitoring import init_sentry
+from app.modules.ai.router import ai_router
 from app.modules.collaboration.router import collab_router
 from app.modules.documents.router import documents_router
 from app.modules.files.evidence_service import evidence_router
@@ -27,6 +29,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Manage startup and graceful shutdown resources."""
     settings = get_settings()
     configure_logging(settings.app_env)
+    init_sentry(
+        dsn=settings.sentry_dsn,
+        environment=settings.app_env,
+        release=settings.sentry_release,
+    )
     yield
     await dispose_engine()
 
@@ -96,6 +103,7 @@ def create_app() -> FastAPI:
     app.include_router(evidence_router, prefix=settings.api_v1_prefix)
     app.include_router(merge_router, prefix=settings.api_v1_prefix)
     app.include_router(collab_router, prefix=settings.api_v1_prefix)
+    app.include_router(ai_router, prefix=settings.api_v1_prefix)
     return app
 
 

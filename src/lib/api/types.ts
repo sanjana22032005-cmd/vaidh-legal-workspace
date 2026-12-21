@@ -596,6 +596,20 @@ export interface LoginResponse {
   csrf_token: string;
 }
 
+export interface RegisterRequest {
+  full_name: string;
+  email: string;
+  password: string;
+  confirm_password: string;
+}
+
+export interface RegisterResponse {
+  user: UserRef;
+  firm: FirmRef;
+  activation_required: boolean;
+  message: string;
+}
+
 export interface CaseMembershipSummary {
   id: Uuid;
   case_id: Uuid;
@@ -1116,4 +1130,117 @@ export interface CreateCommentRequest {
   parent_comment_id?: Uuid | null;
   review_request_id?: Uuid | null;
   body: string;
+}
+
+// ---------- §4.13 AI Assistant ----------
+
+export type AiActionType =
+  | "rewrite"
+  | "summarize"
+  | "explain"
+  | "draft"
+  | "suggest"
+  | "fix_grammar"
+  | "improve_clarity"
+  | "change_tone";
+export type AiDemoScenario =
+  | "NORMAL"
+  | "DELAYED_RESULT"
+  | "DUPLICATE_RESULT"
+  | "CANCELLED"
+  | "RETRY_OLD_REPLY"
+  | "ACCESS_REMOVED"
+  | "CONTEXT_REMOVED"
+  | "FAILED";
+
+export interface AiStatusResponse {
+  provider: string;
+  model: string | null;
+  configured: boolean;
+  demo_mode: boolean;
+  workflows: AiActionType[];
+  free_tier_privacy_notice: string | null;
+}
+
+export interface AiContextItem {
+  id: Uuid;
+  kind: "instruction" | "fact";
+  title: string;
+  body: string;
+  version: number;
+  source: { source_file_id: Uuid; block_ordinal: number; quote: string } | null;
+  updated_at: string;
+}
+
+export interface CreateAiContextItemRequest {
+  kind: "instruction" | "fact";
+  title: string;
+  body: string;
+}
+
+export interface AiTaskProposal {
+  id: Uuid;
+  attempt_no: number;
+  provider_reply_id: string;
+  delivery_count: number;
+  disposition: string;
+  proposed_text: string | null;
+  source_refs: Record<string, unknown>[];
+  proposal_status: ProposalStatus | null;
+  stale_reason: "selection_changed" | "context_changed" | null;
+  reject_reason: string | null;
+  applied_revision_id: Uuid | null;
+  decided_at: string | null;
+  created_at: string;
+}
+
+export interface AiTaskRequest {
+  id: Uuid;
+  case_id: Uuid;
+  document_id: Uuid;
+  branch_id: Uuid;
+  requested_by: Uuid;
+  input_revision_id: Uuid;
+  input_working_version: number;
+  selection_block_id: Uuid;
+  selection_start: number;
+  selection_end: number;
+  selection_text: string;
+  selection_text_hash: string;
+  instruction: string;
+  action_type: AiActionType;
+  provider_key: string;
+  model_name: string | null;
+  demo_scenario: AiDemoScenario | null;
+  status: AiRequestStatus;
+  progress: number;
+  attempt_no: number;
+  context_snapshot: Record<string, unknown>[];
+  failure_code: string | null;
+  failure_message: string | null;
+  proposal: AiTaskProposal | null;
+  created_at: string;
+  updated_at: string;
+  finished_at: string | null;
+  cancelled_at: string | null;
+}
+
+export interface CreateAiRequestBody {
+  selection: {
+    block_id: Uuid;
+    start: number;
+    end: number;
+    text_hash: string;
+  };
+  instruction: string;
+  action_type: AiActionType;
+  context_item_ids: Uuid[];
+  demo_scenario?: AiDemoScenario | null;
+}
+
+export interface AcceptAiProposalResponse {
+  request: AiTaskRequest;
+  proposal: AiTaskProposal;
+  revision: RevisionSummary;
+  branch: Branch;
 }

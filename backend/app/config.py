@@ -47,6 +47,39 @@ class Settings(BaseSettings):
     demo_mode: bool = True
     seed_default_password: str = "VaidhLocal!2027"
 
+    # AI Assistant (optional real Gemini provider; defaults to deterministic DemoProvider).
+    ai_provider: str = "demo"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
+    ai_request_timeout_seconds: int = 30
+    ai_max_input_chars: int = 12000
+    ai_user_rate_limit_per_min: int = 10
+
+    # Optional Google OAuth (Authorization Code + PKCE; server-side secrets only).
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_oauth_redirect_uri: str = "http://127.0.0.1:3000/api/v1/auth/google/callback"
+
+    # Optional Sentry error monitoring (backend DSN only).
+    sentry_dsn: str = ""
+    sentry_release: str = ""
+
+    @property
+    def google_oauth_configured(self) -> bool:
+        return bool(
+            self.google_client_id.strip()
+            and self.google_client_secret.strip()
+            and self.google_oauth_redirect_uri.strip()
+        )
+
+    @field_validator("ai_provider")
+    @classmethod
+    def validate_ai_provider(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized not in {"demo", "gemini"}:
+            raise ValueError("AI_PROVIDER must be 'demo' or 'gemini'")
+        return normalized
+
     @field_validator("database_url")
     @classmethod
     def validate_async_pg_url(cls, value: str) -> str:

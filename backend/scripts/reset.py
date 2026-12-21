@@ -13,6 +13,9 @@ from scripts.seed import seed_database
 CORE_TABLES_REVERSE_ORDER = (
     "audit_log",
     "idempotency_keys",
+    "ai_replies",
+    "ai_requests",
+    "case_context_items",
     "approvals",
     "merge_previews",
     "comments",

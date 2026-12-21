@@ -47,6 +47,7 @@ from app.modules.identity.schemas import (
     RedeemCaseSummary,
     RedeemInvitationRequest,
     RedeemInvitationResponse,
+    RegisterResponse,
     UpdateCaseRequest,
     UpdateMemberRequest,
     UserRef,
@@ -162,6 +163,268 @@ def _create_session_row(
         ip=ip,
     )
     return sess, raw_token
+
+
+async def register_user(
+    session: AsyncSession,
+    *,
+    full_name: str,
+    email: str,
+    password: str,
+    ip: str | None,
+    request_id: str | None,
+) -> RegisterResponse:
+    """Create a standalone guest account in its own isolated personal workspace.
+
+    Security invariants:
+    - Always assigns firm_role='guest' with zero case memberships.
+    - Never attaches a self-registered user to an existing firm or case.
+    - Never logs or returns plaintext passwords or hashes.
+    """
+    if ip:
+        rate_limiter.check(f"auth:register:ip:{ip}", limit=10, window_seconds=60.0)
+
+    normalized_email = email.strip().lower()
+    cleaned_name = full_name.strip()
+
+    existing = await session.scalar(select(User.id).where(User.email == normalized_email))
+    if existing is not None:
+        await write_audit_event(
+            session,
+            action="auth.register",
+            outcome="denied",
+            entity_type="user",
+            request_id=request_id,
+            details={"reason": "email_already_registered"},
+            ip=ip,
+        )
+        await session.commit()
+        raise AppError(
+            status_code=409,
+            code="email_already_registered",
+            message="An account with this email address already exists.",
+        )
+
+    user_id = uuid7()
+    firm_id = uuid7()
+    firm = Firm(
+        id=firm_id,
+        name=f"{cleaned_name}'s Workspace",
+        slug=f"ws-{user_id.hex}",
+    )
+    user = User(
+        id=user_id,
+        firm_id=firm_id,
+        firm_role="guest",
+        email=normalized_email,
+        display_name=cleaned_name,
+        password_hash=hash_password(password),
+        auth_provider="password",
+        google_sub=None,
+        status="active",
+        password_changed_at=datetime.now(UTC),
+    )
+    session.add(firm)
+    session.add(user)
+    try:
+        await session.flush()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise AppError(
+            status_code=409,
+            code="email_already_registered",
+            message="An account with this email address already exists.",
+        ) from exc
+
+    await write_audit_event(
+        session,
+        action="auth.register",
+        outcome="success",
+        entity_type="user",
+        actor_user_id=user.id,
+        firm_id=firm.id,
+        entity_id=user.id,
+        request_id=request_id,
+        details={"method": "password", "firm_role": "guest"},
+        ip=ip,
+    )
+    await session.commit()
+    return RegisterResponse(
+        user=UserRef(id=user.id, display_name=user.display_name, email=user.email),
+        firm=FirmRef(id=firm.id, name=firm.name, firm_role="guest"),
+        activation_required=False,
+        message="Your account has been created. You can now sign in with your email and password.",
+    )
+
+
+async def handle_google_oauth_identity(
+    session: AsyncSession,
+    *,
+    google_sub: str,
+    verified_email: str,
+    display_name: str,
+    intent: str,
+    existing_cookie_token: str | None,
+    user_agent: str | None,
+    ip: str | None,
+    request_id: str | None,
+) -> tuple[str, str | None]:
+    """Handle verified Google OAuth identity safely without unsafe automatic account linking.
+
+    Returns (status, raw_session_token):
+    - ("logged_in", token) for matching google_sub active account
+    - ("registered", None) for brand-new account created with intent='register'
+    - ("error", reason) where reason is one of:
+      no_account | account_disabled | account_exists | account_exists_password | account_mismatch
+    """
+    normalized_email = verified_email.strip().lower()
+    safe_intent = "register" if intent == "register" else "login"
+
+    # 1. Exact Google subject match (never confuses reassigned emails or password accounts).
+    by_sub = (
+        await session.execute(
+            select(User, Firm)
+            .join(Firm, Firm.id == User.firm_id)
+            .where(User.google_sub == google_sub)
+        )
+    ).first()
+    if by_sub is not None:
+        user, firm = by_sub
+        if user.status != "active":
+            await write_audit_event(
+                session,
+                action="auth.google_login",
+                outcome="denied",
+                entity_type="session",
+                actor_user_id=user.id,
+                firm_id=firm.id,
+                request_id=request_id,
+                details={"reason": "account_inactive"},
+                ip=ip,
+            )
+            await session.commit()
+            return ("error", "account_disabled")
+
+        if safe_intent == "register":
+            # Existing Google account: refuse duplicate registration safely; direct to Sign In.
+            return ("error", "account_exists")
+
+        if existing_cookie_token:
+            old_hash = hash_token(existing_cookie_token)
+            old_sess = await session.scalar(
+                select(Session).where(Session.token_hash == old_hash, Session.revoked_at.is_(None))
+            )
+            if old_sess is not None:
+                old_sess.revoked_at = datetime.now(UTC)
+                old_sess.revoked_reason = "rotated"
+
+        sess, raw_token = _create_session_row(user_id=user.id, user_agent=user_agent, ip=ip)
+        session.add(sess)
+        await session.flush()
+        await write_audit_event(
+            session,
+            action="auth.google_login",
+            outcome="success",
+            entity_type="session",
+            actor_user_id=user.id,
+            firm_id=firm.id,
+            entity_id=sess.id,
+            request_id=request_id,
+            details={"method": "google_oauth_pkce"},
+            ip=ip,
+        )
+        await session.commit()
+        return ("logged_in", raw_token)
+
+    # 2. Check if an account already exists with this email (NO automatic linking!).
+    existing_by_email = (
+        await session.execute(
+            select(User, Firm)
+            .join(Firm, Firm.id == User.firm_id)
+            .where(User.email == normalized_email)
+        )
+    ).first()
+    if existing_by_email is not None:
+        user, firm = existing_by_email
+        reason = (
+            "account_exists"
+            if safe_intent == "register"
+            else (
+                "account_exists_password"
+                if user.auth_provider == "password"
+                else "account_mismatch"
+            )
+        )
+        await write_audit_event(
+            session,
+            action="auth.google_register" if safe_intent == "register" else "auth.google_login",
+            outcome="denied",
+            entity_type="user",
+            actor_user_id=user.id,
+            firm_id=firm.id,
+            request_id=request_id,
+            details={"reason": "no_auto_link"},
+            ip=ip,
+        )
+        await session.commit()
+        return ("error", reason)
+
+    # 3. Brand-new Google identity.
+    if safe_intent != "register":
+        await write_audit_event(
+            session,
+            action="auth.google_login",
+            outcome="denied",
+            entity_type="session",
+            request_id=request_id,
+            details={"reason": "no_account"},
+            ip=ip,
+        )
+        await session.commit()
+        return ("error", "no_account")
+
+    cleaned_name = (display_name or normalized_email.split("@", 1)[0]).strip()[:200] or "User"
+    user_id = uuid7()
+    firm_id = uuid7()
+    firm = Firm(
+        id=firm_id,
+        name=f"{cleaned_name}'s Workspace",
+        slug=f"ws-{user_id.hex}",
+    )
+    user = User(
+        id=user_id,
+        firm_id=firm_id,
+        firm_role="guest",
+        email=normalized_email,
+        display_name=cleaned_name,
+        password_hash=hash_password(generate_opaque_token(48)),
+        auth_provider="google",
+        google_sub=google_sub,
+        status="active",
+        password_changed_at=datetime.now(UTC),
+    )
+    session.add(firm)
+    session.add(user)
+    try:
+        await session.flush()
+    except IntegrityError:
+        await session.rollback()
+        return ("error", "account_exists")
+
+    await write_audit_event(
+        session,
+        action="auth.google_register",
+        outcome="success",
+        entity_type="user",
+        actor_user_id=user.id,
+        firm_id=firm.id,
+        entity_id=user.id,
+        request_id=request_id,
+        details={"method": "google_oauth_pkce", "firm_role": "guest"},
+        ip=ip,
+    )
+    await session.commit()
+    return ("registered", None)
 
 
 async def login(

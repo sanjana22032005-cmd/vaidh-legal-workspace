@@ -71,6 +71,7 @@ export class SyncClient {
   private version = 0;
   private sending: Promise<void> | null = null;
   private refreshing: Promise<void> | null = null;
+  private needsRefresh = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
   private snapshot: SyncSnapshot = {
@@ -271,6 +272,10 @@ export class SyncClient {
     this.updateSyncState();
     await this.sending;
     this.sending = null;
+    if (this.needsRefresh && !this.disposed) {
+      this.needsRefresh = false;
+      void this.refresh();
+    }
     return ok;
   }
 
@@ -305,8 +310,17 @@ export class SyncClient {
       editorChanged = true;
     }
 
-    // If anyone else changed the branch in between, the next refresh brings it in.
-    this.version = result.working_version;
+    // If anyone else changed the branch in between, detect the gap and fetch the
+    // authoritative working copy right after sendPending() finishes.
+    const prevVersion = this.version;
+    const ackedVersion = result.working_version;
+    const sawGap =
+      ackedVersion > prevVersion + 1 ||
+      (result.applied_version !== null && result.applied_version > prevVersion + 1);
+    if (sawGap) {
+      this.needsRefresh = true;
+    }
+    this.version = ackedVersion;
     this.pending = null;
     this.persist();
     this.patch({
@@ -363,7 +377,10 @@ export class SyncClient {
       }
       if (this.disposed) return;
       // Edits typed while the request was in flight are kept: see rebase().
-      if (this.pending || this.sending) return;
+      if (this.pending || this.sending) {
+        this.needsRefresh = true;
+        return;
+      }
       this.rebase(copy);
       // Back online with unsent edits: send them.
       if (this.hasUnsent() && copy.mode === "edit" && !this.snapshot.stopped) void this.flush();
@@ -447,6 +464,10 @@ export class SyncClient {
   applyRemoteOps(workingVersion: number): void {
     if (this.disposed || this.snapshot.phase !== "ready") return;
     if (workingVersion <= this.version) return;
+    if (this.pending || this.sending) {
+      this.needsRefresh = true;
+      return;
+    }
     void this.refresh();
   }
 

@@ -1,0 +1,64 @@
+# Uploads hidden frontend source maps and associates GitHub commits with each Sentry release.
+# Required GitHub repository secrets (never commit values):
+#   - SENTRY_AUTH_TOKEN (org/project release + sourcemap upload scope)
+#   - SENTRY_ORG        (e.g. vaidh-legal-workspace)
+#   - SENTRY_PROJECT_FRONTEND (e.g. vaidh-frontend)
+#   - VITE_SENTRY_DSN   (public frontend DSN for vaidh-frontend)
+name: Sentry Release & Source Maps
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-upload:
+    runs-on: ubuntu-latest
+    env:
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT_FRONTEND }}
+      VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+      VITE_SENTRY_ENVIRONMENT: production
+      VITE_SENTRY_RELEASE: vaidh-frontend@${{ github.sha }}
+      VITE_API_MODE: real
+      VITE_API_BASE_URL: /api/v1
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies (frozen lockfile)
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck and unit tests
+        run: |
+          bunx tsc --noEmit
+          bunx vitest run
+
+      - name: Build production bundle with hidden source maps
+        run: bun run build
+
+      - name: Create Sentry release, associate commits, and upload hidden source maps
+        if: ${{ env.SENTRY_AUTH_TOKEN != '' && env.SENTRY_ORG != '' && env.SENTRY_PROJECT != '' }}
+        uses: getsentry/action-release@v3
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+        with:
+          version: vaidh-frontend@${{ github.sha }}
+          set_commits: auto
+          sourcemaps: ./.output/public
+          finalize: true
+
+      - name: Remove hidden source maps before public deployment
+        run: find .output -name "*.map" -type f -delete
