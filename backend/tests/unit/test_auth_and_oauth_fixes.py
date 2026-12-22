@@ -183,7 +183,9 @@ async def test_google_callback_logs_safe_stage_without_secrets(
         gs.return_value.google_client_id = "cid"
         gs.return_value.google_client_secret = "super-secret-client-secret"
         gs.return_value.google_oauth_redirect_uri = "http://127.0.0.1:3000/api/v1/auth/google/callback"
+        gs.return_value.frontend_origin = "http://127.0.0.1:3000"
         gs.return_value.cookie_secure = False
+        gs.return_value.effective_cookie_samesite = "lax"
 
         async with AsyncClient(
             transport=ASGITransport(app=tapp), base_url="http://127.0.0.1:3000"
@@ -195,10 +197,159 @@ async def test_google_callback_logs_safe_stage_without_secrets(
             )
 
     assert resp.status_code == 302
-    assert resp.headers["location"] == "/login?google_error=provider_error"
+    assert resp.headers["location"] == "http://127.0.0.1:3000/login?google_error=provider_error"
     joined = "\n".join(r.getMessage() for r in caplog.records)
     assert "stage=id_token_verify" in joined
     assert "reason=nonce_mismatch" in joined
     assert "super-secret-code" not in joined
     assert "super-secret-client-secret" not in joined
     assert "secret-jwt-value" not in joined
+
+
+@pytest.mark.asyncio
+async def test_google_callback_redirects_to_vercel_frontend_with_secure_cross_site_cookie() -> None:
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+
+    from app.modules.identity.router import auth_router
+
+    tapp = FastAPI()
+    tapp.include_router(auth_router, prefix="/api/v1")
+
+    verifier, _ = google_oauth.generate_pkce_pair()
+    secret = "test-secret-key-at-least-32-chars-long"
+    vercel_origin = "https://vaidh-legal-workspace.vercel.app"
+    render_cb = "https://vaidh-legal-workspace.onrender.com/api/v1/auth/google/callback"
+    login_cookie = google_oauth.sign_oauth_state(
+        state="st-prod", nonce="nn-prod", code_verifier=verifier, secret=secret, intent="login"
+    )
+    reg_cookie = google_oauth.sign_oauth_state(
+        state="st-reg", nonce="nn-reg", code_verifier=verifier, secret=secret, intent="register"
+    )
+    expired_cookie = google_oauth.sign_oauth_state(
+        state="st-exp",
+        nonce="nn-exp",
+        code_verifier=verifier,
+        secret=secret,
+        intent="login",
+        now_ts=1_000_000,
+    )
+
+    with (
+        patch("app.modules.identity.router.get_settings") as gs,
+        patch.object(google_oauth, "exchange_code_for_id_token", return_value="fake-id-token"),
+        patch.object(
+            google_oauth,
+            "verify_google_id_token_claims",
+            return_value={
+                "sub": "google-sub-prod",
+                "email": "user@example.com",
+                "name": "Prod User",
+                "email_verified": True,
+                "nonce": "nn-prod",
+            },
+        ),
+        patch(
+            "app.modules.identity.router.service.handle_google_oauth_identity",
+            return_value=("logged_in", "opaque-session-token-value"),
+        ),
+    ):
+        gs.return_value.google_oauth_configured = True
+        gs.return_value.session_secret = secret
+        gs.return_value.session_cookie_name = "vaidh_session"
+        gs.return_value.session_absolute_hours = 24
+        gs.return_value.google_client_id = "cid"
+        gs.return_value.google_client_secret = "csecret"
+        gs.return_value.google_oauth_redirect_uri = render_cb
+        gs.return_value.frontend_origin = vercel_origin
+        gs.return_value.cookie_secure = True
+        gs.return_value.effective_cookie_samesite = "none"
+
+        async with AsyncClient(
+            transport=ASGITransport(app=tapp),
+            base_url="https://vaidh-legal-workspace.onrender.com",
+        ) as ac:
+            # 1. Success login redirects to Vercel /dashboard with HttpOnly; Secure; SameSite=none
+            ac.cookies.set(
+                google_oauth.OAUTH_STATE_COOKIE, login_cookie, path="/api/v1/auth/google"
+            )
+            ok = await ac.get(
+                "/api/v1/auth/google/callback?state=st-prod&code=ok-code",
+                follow_redirects=False,
+            )
+            assert ok.status_code == 302
+            assert ok.headers["location"] == f"{vercel_origin}/dashboard"
+            set_cookie_hdrs = ok.headers.get_list("set-cookie")
+            session_hdr = next(h for h in set_cookie_hdrs if h.startswith("vaidh_session="))
+            low = session_hdr.lower()
+            assert "httponly" in low
+            assert "secure" in low
+            assert "samesite=none" in low
+            assert "path=/" in low
+
+            # 2. Expired OAuth state redirects to Vercel /login?google_error=unknown
+            ac.cookies.set(
+                google_oauth.OAUTH_STATE_COOKIE, expired_cookie, path="/api/v1/auth/google"
+            )
+            exp = await ac.get(
+                "/api/v1/auth/google/callback?state=st-exp&code=ok-code",
+                follow_redirects=False,
+            )
+            assert exp.status_code == 302
+            assert exp.headers["location"] == f"{vercel_origin}/login?google_error=unknown"
+
+            # 3. Cancelled register redirects to Vercel /register?google_error=cancelled
+            ac.cookies.set(
+                google_oauth.OAUTH_STATE_COOKIE, reg_cookie, path="/api/v1/auth/google"
+            )
+            can = await ac.get(
+                "/api/v1/auth/google/callback?state=st-reg&error=access_denied",
+                follow_redirects=False,
+            )
+            assert can.status_code == 302
+            assert can.headers["location"] == f"{vercel_origin}/register?google_error=cancelled"
+
+            # 4. Untrusted redirect query param is ignored completely
+            ac.cookies.set(
+                google_oauth.OAUTH_STATE_COOKIE, login_cookie, path="/api/v1/auth/google"
+            )
+            evil = await ac.get(
+                "/api/v1/auth/google/callback?state=st-prod&code=ok-code"
+                "&redirect_uri=https://evil.example&next=https://evil.example",
+                follow_redirects=False,
+            )
+            assert evil.status_code == 302
+            assert evil.headers["location"] == f"{vercel_origin}/dashboard"
+
+    # 5. Invalid ID token redirects safely to Vercel /login?google_error=provider_error
+    with (
+        patch("app.modules.identity.router.get_settings") as gs,
+        patch.object(google_oauth, "exchange_code_for_id_token", return_value="bad-jwt"),
+        patch.object(
+            google_oauth,
+            "verify_google_id_token_claims",
+            side_effect=ValueError("Wrong number of segments in token"),
+        ),
+    ):
+        gs.return_value.google_oauth_configured = True
+        gs.return_value.session_secret = secret
+        gs.return_value.google_client_id = "cid"
+        gs.return_value.google_client_secret = "csecret"
+        gs.return_value.google_oauth_redirect_uri = render_cb
+        gs.return_value.frontend_origin = vercel_origin
+        gs.return_value.cookie_secure = True
+        gs.return_value.effective_cookie_samesite = "none"
+
+        async with AsyncClient(
+            transport=ASGITransport(app=tapp),
+            base_url="https://vaidh-legal-workspace.onrender.com",
+        ) as ac:
+            ac.cookies.set(
+                google_oauth.OAUTH_STATE_COOKIE, login_cookie, path="/api/v1/auth/google"
+            )
+            bad = await ac.get(
+                "/api/v1/auth/google/callback?state=st-prod&code=ok-code",
+                follow_redirects=False,
+            )
+            assert bad.status_code == 302
+            assert bad.headers["location"] == f"{vercel_origin}/login?google_error=provider_error"

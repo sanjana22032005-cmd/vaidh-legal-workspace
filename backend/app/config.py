@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlparse
 
 from pydantic import Field, field_validator, model_validator
@@ -31,6 +32,27 @@ _DEV_DB_PASSWORDS = frozenset(
 )
 _DEV_SEED_PASSWORD = "VaidhLocal!2027"
 _LOCAL_HOSTNAMES = frozenset({"localhost", "127.0.0.1", "0.0.0.0", "::1"})
+# Shared multi-tenant hosting suffixes where distinct subdomains are cross-site per PSL.
+_MULTI_TENANT_PUBLIC_SUFFIXES = (
+    ".vercel.app",
+    ".onrender.com",
+    ".netlify.app",
+    ".pages.dev",
+    ".workers.dev",
+    ".github.io",
+    ".herokuapp.com",
+)
+
+
+def _registrable_site(hostname: str) -> str:
+    host = hostname.strip().lower().rstrip(".")
+    for suffix in _MULTI_TENANT_PUBLIC_SUFFIXES:
+        if host.endswith(suffix):
+            return host
+    parts = host.split(".")
+    if len(parts) >= 2:
+        return ".".join(parts[-2:])
+    return host
 
 
 def _is_placeholder(value: str) -> bool:
@@ -52,6 +74,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     api_v1_prefix: str = "/api/v1"
     cors_origins: str = "http://localhost:3000"
+    frontend_url: str = "http://127.0.0.1:3000"
 
     database_url: str = Field(
         default="postgresql+asyncpg://vaidh:vaidh_local_dev_password@127.0.0.1:5432/vaidh"
@@ -69,6 +92,7 @@ class Settings(BaseSettings):
     session_idle_minutes: int = 60
     session_absolute_hours: int = 24
     cookie_secure: bool = False
+    cookie_samesite: Literal["lax", "none", "strict"] = "lax"
 
     sample_data_dir: str = "../Workspace_Assignment/sample_data"
     demo_mode: bool = True
@@ -92,6 +116,16 @@ class Settings(BaseSettings):
     sentry_release: str = ""
     sentry_traces_sample_rate: float = 0.0
 
+    @field_validator("cookie_samesite", mode="before")
+    @classmethod
+    def normalize_cookie_samesite(cls, value: str) -> str:
+        if not isinstance(value, str):
+            raise ValueError("COOKIE_SAMESITE must be 'lax', 'none', or 'strict'")
+        normalized = value.strip().lower()
+        if normalized not in {"lax", "none", "strict"}:
+            raise ValueError("COOKIE_SAMESITE must be 'lax', 'none', or 'strict'")
+        return normalized
+
     @field_validator("sentry_traces_sample_rate")
     @classmethod
     def validate_traces_sample_rate(cls, value: float) -> float:
@@ -102,6 +136,9 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_settings(self) -> Settings:
         """Fail fast at startup if insecure development defaults are used in production."""
+        if self.cookie_samesite == "none" and not self.cookie_secure:
+            raise ValueError("COOKIE_SECURE must be true when COOKIE_SAMESITE=none")
+
         if self.is_development:
             return self
 
@@ -146,6 +183,22 @@ class Settings(BaseSettings):
 
         if not self.cookie_secure:
             errors.append("COOKIE_SECURE must be true in production")
+
+        parsed_frontend = urlparse(self.frontend_url.strip())
+        if (
+            parsed_frontend.scheme != "https"
+            or not parsed_frontend.hostname
+            or "*" in self.frontend_url
+            or parsed_frontend.query
+            or parsed_frontend.fragment
+            or parsed_frontend.path not in {"", "/"}
+        ):
+            errors.append(
+                "FRONTEND_URL must be an explicit https:// origin (no path, query, or wildcard) "
+                "in production"
+            )
+        elif parsed_frontend.hostname.lower() in _LOCAL_HOSTNAMES:
+            errors.append("FRONTEND_URL must not target localhost/127.0.0.1 in production")
 
         origins = self.cors_origin_list
         if not origins:
@@ -212,6 +265,32 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def frontend_origin(self) -> str:
+        """Return normalized scheme://host[:port] frontend origin with no trailing slash."""
+        raw = self.frontend_url.strip().rstrip("/")
+        parsed = urlparse(raw)
+        if parsed.scheme in {"http", "https"} and parsed.netloc:
+            return f"{parsed.scheme}://{parsed.netloc}"
+        return "http://127.0.0.1:3000"
+
+    @property
+    def effective_cookie_samesite(self) -> Literal["lax", "none", "strict"]:
+        """Return session cookie SameSite attribute.
+
+        Honors explicit COOKIE_SAMESITE. When omitted in production with COOKIE_SECURE=true
+        and a cross-site FRONTEND_URL vs OAuth backend host (e.g. vercel.app vs onrender.com),
+        defaults to 'none' so authenticated cross-origin requests carry the session cookie.
+        """
+        if "cookie_samesite" in self.model_fields_set:
+            return self.cookie_samesite
+        if not self.is_development and self.cookie_secure:
+            fe_host = urlparse(self.frontend_origin).hostname or ""
+            cb_host = urlparse(self.google_oauth_redirect_uri.strip()).hostname or ""
+            if fe_host and cb_host and _registrable_site(fe_host) != _registrable_site(cb_host):
+                return "none"
+        return self.cookie_samesite
 
     @property
     def is_development(self) -> bool:

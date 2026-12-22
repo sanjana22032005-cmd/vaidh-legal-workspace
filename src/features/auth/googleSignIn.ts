@@ -71,7 +71,7 @@ export async function startGoogleSignIn(): Promise<GoogleSignInOutcome> {
 export async function checkGoogleSignInConfigured(apiBaseUrl: string): Promise<boolean> {
   try {
     const resp = await fetch(`${apiBaseUrl}/auth/google/status`, {
-      credentials: "same-origin",
+      credentials: "include",
     });
     if (!resp.ok) return false;
     const data = (await resp.json()) as { configured?: unknown };

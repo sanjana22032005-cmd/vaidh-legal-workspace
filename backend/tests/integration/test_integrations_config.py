@@ -155,12 +155,14 @@ async def test_google_oauth_login_register_and_no_autolink(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     settings = get_settings()
+    fe_origin = "https://vaidh-legal-workspace.vercel.app"
+    monkeypatch.setattr(settings, "frontend_url", fe_origin)
     monkeypatch.setattr(settings, "google_client_id", "fake-client-id.apps.googleusercontent.com")
     monkeypatch.setattr(settings, "google_client_secret", "fake-client-secret")
     monkeypatch.setattr(
         settings,
         "google_oauth_redirect_uri",
-        "http://127.0.0.1:3000/api/v1/auth/google/callback",
+        "https://vaidh-legal-workspace.onrender.com/api/v1/auth/google/callback",
     )
 
     st = await api_client.get("/api/v1/auth/google/status")
@@ -171,19 +173,21 @@ async def test_google_oauth_login_register_and_no_autolink(
     loc = start.headers["location"]
     qs = parse_qs(urlparse(loc).query)
     assert qs["code_challenge_method"] == ["S256"]
-    assert qs["redirect_uri"] == ["http://127.0.0.1:3000/api/v1/auth/google/callback"]
+    assert qs["redirect_uri"] == [
+        "https://vaidh-legal-workspace.onrender.com/api/v1/auth/google/callback"
+    ]
     login_state = qs["state"][0]
     login_cookie = start.cookies.get(google_oauth.OAUTH_STATE_COOKIE)
     assert login_cookie is not None
 
-    # Cancelled by user
+    # Cancelled by user -> redirects to Vercel frontend
     api_client.cookies.set(google_oauth.OAUTH_STATE_COOKIE, login_cookie)
     cancel = await api_client.get(
         f"/api/v1/auth/google/callback?error=access_denied&state={login_state}",
         follow_redirects=False,
     )
     assert cancel.status_code == 302
-    assert cancel.headers["location"] == "/login?google_error=cancelled"
+    assert cancel.headers["location"] == f"{fe_origin}/login?google_error=cancelled"
 
     async def _fake_exchange(**_kw):
         return "fake-id-token"
@@ -210,7 +214,7 @@ async def test_google_oauth_login_register_and_no_autolink(
         follow_redirects=False,
     )
     assert unknown.status_code == 302
-    assert unknown.headers["location"] == "/login?google_error=no_account"
+    assert unknown.headers["location"] == f"{fe_origin}/login?google_error=no_account"
 
     # Existing password user MUST NOT be auto-linked via Google OAuth
     monkeypatch.setattr(
@@ -229,7 +233,10 @@ async def test_google_oauth_login_register_and_no_autolink(
         follow_redirects=False,
     )
     assert no_autolink.status_code == 302
-    assert no_autolink.headers["location"] == "/login?google_error=account_exists_password"
+    assert (
+        no_autolink.headers["location"]
+        == f"{fe_origin}/login?google_error=account_exists_password"
+    )
     assert no_autolink.cookies.get(settings.session_cookie_name) is None
 
     # Register flow via GET /api/v1/auth/google?intent=register creates isolated guest user
@@ -255,7 +262,7 @@ async def test_google_oauth_login_register_and_no_autolink(
         follow_redirects=False,
     )
     assert reg_ok.status_code == 302
-    assert reg_ok.headers["location"] == "/register?google_registered=1"
+    assert reg_ok.headers["location"] == f"{fe_origin}/register?google_registered=1"
     assert reg_ok.cookies.get(settings.session_cookie_name) is None
 
     # Confirm DB record is isolated guest with 0 memberships
@@ -278,7 +285,23 @@ async def test_google_oauth_login_register_and_no_autolink(
         follow_redirects=False,
     )
     assert reg_dup.status_code == 302
-    assert reg_dup.headers["location"] == "/register?google_error=account_exists"
+    assert reg_dup.headers["location"] == f"{fe_origin}/register?google_error=account_exists"
+
+    # Disabled Google-linked account is refused cleanly
+    created_user.status = "disabled"
+    await db_session.commit()
+    api_client.cookies.set(google_oauth.OAUTH_STATE_COOKIE, login_cookie)
+    disabled_login = await api_client.get(
+        f"/api/v1/auth/google/callback?code=abc&state={login_state}",
+        follow_redirects=False,
+    )
+    assert disabled_login.status_code == 302
+    assert (
+        disabled_login.headers["location"] == f"{fe_origin}/login?google_error=account_disabled"
+    )
+    assert disabled_login.cookies.get(settings.session_cookie_name) is None
+    created_user.status = "active"
+    await db_session.commit()
 
     # Subsequent Google LOGIN with matching google_sub signs in cleanly with NO case access
     api_client.cookies.set(google_oauth.OAUTH_STATE_COOKIE, login_cookie)
@@ -287,7 +310,7 @@ async def test_google_oauth_login_register_and_no_autolink(
         follow_redirects=False,
     )
     assert ok_login.status_code == 302
-    assert ok_login.headers["location"] == "/dashboard"
+    assert ok_login.headers["location"] == f"{fe_origin}/dashboard"
     sess_tok = ok_login.cookies.get(settings.session_cookie_name)
     assert sess_tok is not None
 

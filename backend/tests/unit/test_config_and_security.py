@@ -157,6 +157,7 @@ def test_production_settings_accepts_hardened_configuration() -> None:
         master_key_b64=key,
         cookie_secure=True,
         cors_origins="https://app.vaidh.example",
+        frontend_url="https://app.vaidh.example",
         ai_provider="gemini",
         gemini_api_key="real-key-placeholder-for-unit-validation-only",
         google_client_id="cid.apps.googleusercontent.com",
@@ -166,7 +167,119 @@ def test_production_settings_accepts_hardened_configuration() -> None:
     )
     assert s.is_development is False
     assert s.cookie_secure is True
+    assert s.frontend_origin == "https://app.vaidh.example"
+    assert s.effective_cookie_samesite == "lax"
     assert s.sentry_traces_sample_rate == 0.1
+
+
+def test_cross_site_production_samesite_and_frontend_url_validation() -> None:
+    key = base64.b64encode(os.urandom(32)).decode("ascii")
+
+    # SameSite=None without Secure is rejected everywhere.
+    with pytest.raises(ValueError, match="COOKIE_SECURE must be true"):
+        Settings(_env_file=None, app_env="development", cookie_samesite="none", cookie_secure=False)
+
+    # Vercel frontend + Render backend automatically selects SameSite=None; Secure when omitted.
+    cross = Settings(
+        _env_file=None,
+        app_env="production",
+        demo_mode=False,
+        database_url="postgresql+asyncpg://vaidh_app:StrongUniqueDbPw9876@db.internal:5432/vaidh",
+        session_secret="p" * 48,
+        master_key_b64=key,
+        cookie_secure=True,
+        cors_origins="https://vaidh-legal-workspace.vercel.app",
+        frontend_url="https://vaidh-legal-workspace.vercel.app/",
+        google_client_id="cid.apps.googleusercontent.com",
+        google_client_secret="prod-secret-placeholder",
+        google_oauth_redirect_uri=(
+            "https://vaidh-legal-workspace.onrender.com/api/v1/auth/google/callback"
+        ),
+    )
+    assert cross.frontend_origin == "https://vaidh-legal-workspace.vercel.app"
+    assert cross.effective_cookie_samesite == "none"
+
+    # Explicit COOKIE_SAMESITE=lax is honored even on cross-site hosts (e.g. proxy mode).
+    explicit_lax = Settings(
+        _env_file=None,
+        app_env="production",
+        demo_mode=False,
+        database_url="postgresql+asyncpg://vaidh_app:StrongUniqueDbPw9876@db.internal:5432/vaidh",
+        session_secret="p" * 48,
+        master_key_b64=key,
+        cookie_secure=True,
+        cookie_samesite="lax",
+        cors_origins="https://vaidh-legal-workspace.vercel.app",
+        frontend_url="https://vaidh-legal-workspace.vercel.app",
+        google_client_id="cid.apps.googleusercontent.com",
+        google_client_secret="prod-secret-placeholder",
+        google_oauth_redirect_uri=(
+            "https://vaidh-legal-workspace.onrender.com/api/v1/auth/google/callback"
+        ),
+    )
+    assert explicit_lax.effective_cookie_samesite == "lax"
+
+    # Invalid FRONTEND_URL rejected in production.
+    for bad_fe in (
+        "http://vaidh-legal-workspace.vercel.app",
+        "https://127.0.0.1:3000",
+        "https://vaidh-legal-workspace.vercel.app/login",
+    ):
+        with pytest.raises(ValueError, match="FRONTEND_URL"):
+            Settings(
+                _env_file=None,
+                app_env="production",
+                demo_mode=False,
+                database_url=(
+                    "postgresql+asyncpg://vaidh_app:StrongUniqueDbPw9876@db.internal:5432/vaidh"
+                ),
+                session_secret="p" * 48,
+                master_key_b64=key,
+                cookie_secure=True,
+                cors_origins="https://vaidh-legal-workspace.vercel.app",
+                frontend_url=bad_fe,
+            )
+
+
+def test_cors_allows_exact_vercel_origin_with_credentials() -> None:
+    from fastapi import FastAPI
+    from fastapi.middleware.cors import CORSMiddleware
+    from fastapi.testclient import TestClient
+
+    origin = "https://vaidh-legal-workspace.vercel.app"
+    tapp = FastAPI()
+    tapp.add_middleware(
+        CORSMiddleware,
+        allow_origins=[origin],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "X-Request-Id"],
+    )
+
+    @tapp.get("/api/v1/auth/me")
+    async def _me() -> dict[str, bool]:
+        return {"ok": True}
+
+    with TestClient(tapp) as client:
+        ok = client.options(
+            "/api/v1/auth/me",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert ok.status_code == 200
+        assert ok.headers["access-control-allow-origin"] == origin
+        assert ok.headers["access-control-allow-credentials"] == "true"
+
+        evil = client.options(
+            "/api/v1/auth/me",
+            headers={
+                "Origin": "https://evil.example",
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert "access-control-allow-origin" not in evil.headers
 
 
 def test_test_database_guard_rejects_non_test_databases() -> None:

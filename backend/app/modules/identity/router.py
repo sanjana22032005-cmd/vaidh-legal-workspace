@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import logging
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -44,6 +45,29 @@ auth_router = APIRouter(prefix="/auth", tags=["auth"])
 cases_router = APIRouter(prefix="/cases", tags=["cases"])
 invitations_router = APIRouter(prefix="/invitations", tags=["invitations"])
 
+_ALLOWED_GOOGLE_ERROR_CODES = frozenset(
+    {
+        "not_configured",
+        "cancelled",
+        "provider_error",
+        "unknown",
+        "no_account",
+        "account_disabled",
+        "account_exists",
+        "account_exists_password",
+        "account_mismatch",
+    }
+)
+
+
+def _frontend_redirect_url(path: str, **params: str) -> str:
+    """Build a safe absolute redirect URL anchored strictly to validated FRONTEND_URL."""
+    base = get_settings().frontend_origin
+    safe_path = path if path in {"/dashboard", "/login", "/register"} else "/login"
+    if params:
+        return f"{base}{safe_path}?{urlencode(params)}"
+    return f"{base}{safe_path}"
+
 
 def _client_ip(request: Request) -> str | None:
     if request.client is None or not request.client.host:
@@ -64,7 +88,7 @@ def _set_session_cookie(response: Response, token: str) -> None:
         key=settings.session_cookie_name,
         value=token,
         httponly=True,
-        samesite="lax",
+        samesite=settings.effective_cookie_samesite,
         secure=settings.cookie_secure,
         path="/",
         max_age=settings.session_absolute_hours * 3600,
@@ -76,7 +100,7 @@ def _clear_session_cookie(response: Response) -> None:
     response.delete_cookie(
         key=settings.session_cookie_name,
         httponly=True,
-        samesite="lax",
+        samesite=settings.effective_cookie_samesite,
         secure=settings.cookie_secure,
         path="/",
     )
@@ -287,8 +311,12 @@ async def google_oauth_callback_endpoint(
         return r
 
     def _redirect_error(reason: str, target_path: str = "/login") -> RedirectResponse:
+        safe_reason = reason if reason in _ALLOWED_GOOGLE_ERROR_CODES else "unknown"
         return _clear_oauth_cookie(
-            RedirectResponse(url=f"{target_path}?google_error={reason}", status_code=302)
+            RedirectResponse(
+                url=_frontend_redirect_url(target_path, google_error=safe_reason),
+                status_code=302,
+            )
         )
 
     if not settings.google_oauth_configured:
@@ -360,11 +388,16 @@ async def google_oauth_callback_endpoint(
         return _redirect_error(payload_val or "unknown", target_path)
     if outcome == "registered":
         return _clear_oauth_cookie(
-            RedirectResponse(url="/register?google_registered=1", status_code=302)
+            RedirectResponse(
+                url=_frontend_redirect_url("/register", google_registered="1"),
+                status_code=302,
+            )
         )
 
     assert payload_val is not None
-    resp = _clear_oauth_cookie(RedirectResponse(url="/dashboard", status_code=302))
+    resp = _clear_oauth_cookie(
+        RedirectResponse(url=_frontend_redirect_url("/dashboard"), status_code=302)
+    )
     _set_session_cookie(resp, payload_val)
     return resp
 

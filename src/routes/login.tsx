@@ -13,9 +13,14 @@ function safeRedirect(value: unknown): string | undefined {
 }
 
 export const Route = createFileRoute("/login")({
-  validateSearch: (search): { redirect?: string } => {
+  validateSearch: (search): { redirect?: string; google_error?: string } => {
+    const out: { redirect?: string; google_error?: string } = {};
     const redirect = safeRedirect(search["redirect"]);
-    return redirect ? { redirect } : {};
+    if (redirect) out.redirect = redirect;
+    if (typeof search["google_error"] === "string") {
+      out.google_error = search["google_error"];
+    }
+    return out;
   },
   head: () => pageHead("Sign in", "Sign in to your firm's Vaidh workspace."),
   component: LoginPage,
