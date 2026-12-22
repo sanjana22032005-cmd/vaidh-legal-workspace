@@ -18,6 +18,7 @@ class SlidingWindowRateLimiter:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._failure_hits: dict[str, deque[float]] = defaultdict(deque)
         self._failed_logins: dict[str, deque[float]] = defaultdict(deque)
         self._locked_until: dict[str, float] = {}
 
@@ -37,6 +38,36 @@ class SlidingWindowRateLimiter:
                     details={"retry_after_seconds": retry_after},
                     headers={"Retry-After": str(retry_after)},
                 )
+            bucket.append(now)
+
+    def check_failure_limit(
+        self, key: str, *, limit: int, window_seconds: float = 60.0
+    ) -> None:
+        """Enforce a sliding-window limit counting only failed attempts (e.g. per-IP login)."""
+        now = time.monotonic()
+        cutoff = now - window_seconds
+        with self._lock:
+            bucket = self._failure_hits[key]
+            while bucket and bucket[0] <= cutoff:
+                bucket.popleft()
+            if len(bucket) >= limit:
+                retry_after = max(1, int(window_seconds - (now - bucket[0])) + 1)
+                raise AppError(
+                    status_code=429,
+                    code="rate_limited",
+                    message="Too many failed attempts. Please try again later.",
+                    details={"retry_after_seconds": retry_after},
+                    headers={"Retry-After": str(retry_after)},
+                )
+
+    def record_failure(self, key: str, *, window_seconds: float = 60.0) -> None:
+        """Record one failed attempt inside the sliding window for `key`."""
+        now = time.monotonic()
+        cutoff = now - window_seconds
+        with self._lock:
+            bucket = self._failure_hits[key]
+            while bucket and bucket[0] <= cutoff:
+                bucket.popleft()
             bucket.append(now)
 
     def check_login_lock(self, email_key: str) -> None:
@@ -83,6 +114,7 @@ class SlidingWindowRateLimiter:
         """Clear all counters (used by test fixtures)."""
         with self._lock:
             self._hits.clear()
+            self._failure_hits.clear()
             self._failed_logins.clear()
             self._locked_until.clear()
 

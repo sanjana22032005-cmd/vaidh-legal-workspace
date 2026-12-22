@@ -320,6 +320,7 @@ async def handle_google_oauth_identity(
 
         sess, raw_token = _create_session_row(user_id=user.id, user_agent=user_agent, ip=ip)
         session.add(sess)
+        user.last_login_at = datetime.now(UTC)
         await session.flush()
         await write_audit_event(
             session,
@@ -441,9 +442,13 @@ async def login(
     normalized_email = email.strip().lower()
     email_key = f"login:email:{normalized_email}"
     ip_key = f"login:ip:{ip or 'unknown'}"
+    ip_fail_key = f"login:fail:ip:{ip or 'unknown'}"
 
-    rate_limiter.check(ip_key, limit=10, window_seconds=60.0)
-    rate_limiter.check(email_key, limit=10, window_seconds=60.0)
+    # High ceiling for total request floods so shared IPs (localhost/NAT) can sign in normally,
+    # while keeping strict brute-force caps on FAILED attempts and per-email lockout.
+    rate_limiter.check(ip_key, limit=60, window_seconds=60.0)
+    rate_limiter.check(email_key, limit=20, window_seconds=60.0)
+    rate_limiter.check_failure_limit(ip_fail_key, limit=10, window_seconds=60.0)
     rate_limiter.check_login_lock(email_key)
 
     row = (
@@ -457,6 +462,7 @@ async def login(
     if row is None:
         verify_password(_DUMMY_PASSWORD_HASH, password)
         rate_limiter.record_login_failure(email_key)
+        rate_limiter.record_failure(ip_fail_key, window_seconds=60.0)
         await write_audit_event(
             session,
             action="auth.login",
@@ -477,6 +483,7 @@ async def login(
     password_ok = verify_password(user.password_hash, password)
     if not password_ok or user.status != "active":
         rate_limiter.record_login_failure(email_key)
+        rate_limiter.record_failure(ip_fail_key, window_seconds=60.0)
         await write_audit_event(
             session,
             action="auth.login",

@@ -15,6 +15,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import secrets
 import time
 from typing import Any
@@ -24,10 +25,23 @@ import httpx
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
 
+logger = logging.getLogger(__name__)
+
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 OAUTH_STATE_COOKIE = "vaidh_oauth_state"
 OAUTH_STATE_TTL_SECONDS = 600
+ID_TOKEN_CLOCK_SKEW_SECONDS = 60
+SAFE_OAUTH_ERROR_CODES = frozenset(
+    {
+        "token_exchange_failed",
+        "missing_id_token",
+        "invalid_issuer",
+        "missing_sub",
+        "email_not_verified",
+        "nonce_mismatch",
+    }
+)
 
 
 def generate_pkce_pair() -> tuple[str, str]:
@@ -134,6 +148,18 @@ async def exchange_code_for_id_token(
             },
         )
     if resp.status_code != 200:
+        oauth_err = "unknown"
+        try:
+            body = resp.json()
+            if isinstance(body, dict) and isinstance(body.get("error"), str):
+                oauth_err = body["error"][:64]
+        except Exception:
+            pass
+        logger.warning(
+            "Google token exchange rejected: status=%s error=%s",
+            resp.status_code,
+            oauth_err,
+        )
         raise ValueError("token_exchange_failed")
     data = resp.json()
     raw_id_token = data.get("id_token")
@@ -153,12 +179,13 @@ def verify_google_id_token_claims(
         raw_id_token,
         google_requests.Request(),
         audience=client_id,
+        clock_skew_in_seconds=ID_TOKEN_CLOCK_SKEW_SECONDS,
     )
     if claims.get("iss") not in {"accounts.google.com", "https://accounts.google.com"}:
         raise ValueError("invalid_issuer")
     if not claims.get("sub") or not isinstance(claims.get("sub"), str):
         raise ValueError("missing_sub")
-    if not claims.get("email") or not claims.get("email_verified"):
+    if not claims.get("email") or claims.get("email_verified") is not True:
         raise ValueError("email_not_verified")
     if not hmac.compare_digest(str(claims.get("nonce", "")), expected_nonce):
         raise ValueError("nonce_mismatch")

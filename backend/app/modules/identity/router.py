@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
+import logging
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -37,6 +39,7 @@ from app.modules.identity.schemas import (
 )
 from app.modules.platform.service import require_idempotency_key
 
+logger = logging.getLogger(__name__)
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 cases_router = APIRouter(prefix="/cases", tags=["cases"])
 invitations_router = APIRouter(prefix="/invitations", tags=["invitations"])
@@ -311,6 +314,7 @@ async def google_oauth_callback_endpoint(
 
     intent = "register" if state_payload.get("i") == "register" else "login"
 
+    stage = "token_exchange"
     try:
         raw_id_token = await google_oauth.exchange_code_for_id_token(
             code=code,
@@ -319,12 +323,26 @@ async def google_oauth_callback_endpoint(
             redirect_uri=settings.google_oauth_redirect_uri.strip(),
             code_verifier=str(state_payload["v"]),
         )
-        claims = google_oauth.verify_google_id_token_claims(
+        stage = "id_token_verify"
+        claims = await asyncio.to_thread(
+            google_oauth.verify_google_id_token_claims,
             raw_id_token,
             client_id=settings.google_client_id.strip(),
             expected_nonce=str(state_payload["n"]),
         )
-    except Exception:
+    except Exception as exc:
+        safe_reason = (
+            str(exc)
+            if isinstance(exc, ValueError) and str(exc) in google_oauth.SAFE_OAUTH_ERROR_CODES
+            else "unexpected"
+        )
+        logger.warning(
+            "Google OAuth callback failed stage=%s error_type=%s reason=%s request_id=%s",
+            stage,
+            type(exc).__name__,
+            safe_reason,
+            _request_id(request),
+        )
         return _redirect_error("provider_error", target_path)
 
     outcome, payload_val = await service.handle_google_oauth_identity(
