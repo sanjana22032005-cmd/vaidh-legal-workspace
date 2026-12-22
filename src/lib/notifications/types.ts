@@ -28,11 +28,15 @@ export interface AppNotification {
 }
 
 export interface NotificationsSource {
-  /** False when there is nothing to read notifications from (the real backend, today). */
+  /** False when there is nothing to read notifications from. */
   readonly available: boolean;
+  /** True only for in-memory sample fixtures; false for the persistent backend. */
+  readonly isSample?: boolean;
   list(userId: Uuid): Promise<AppNotification[]>;
   markRead(userId: Uuid, id: string): Promise<void>;
+  markUnread?(userId: Uuid, id: string): Promise<void>;
   markAllRead(userId: Uuid): Promise<void>;
+  remove?(userId: Uuid, id: string): Promise<void>;
 }
 
 /** Categories shown under notification preferences. Preview only: nothing stores them. */

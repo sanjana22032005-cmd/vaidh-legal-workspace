@@ -4,7 +4,7 @@
  * against the FastAPI backend. Only lib/api/index.ts imports this.
  */
 import type { VaidhApi } from "@/lib/api/contract";
-import { mockAuditApi } from "./audit";
+import { mockActivityApi, mockAuditApi } from "./audit";
 import { auditedBranches, auditedComments, auditedDocuments, auditedEvidence, auditedReviews, auditedSources } from "./audited";
 import { mockAiApi } from "./ai";
 import { mockAuthApi } from "./auth";
@@ -26,6 +26,7 @@ export const mockApi: VaidhApi = {
   members: mockMembersApi,
   invitations: mockInvitationsApi,
   audit: mockAuditApi,
+  activity: mockActivityApi,
   workspace: mockWorkspaceApi,
   sources: auditedSources(mockSourcesApi),
   documents: auditedDocuments({ ...mockDocumentsApi, ...mockVersionsApi }),

@@ -449,7 +449,11 @@ async def login(
     rate_limiter.check(ip_key, limit=60, window_seconds=60.0)
     rate_limiter.check(email_key, limit=20, window_seconds=60.0)
     rate_limiter.check_failure_limit(ip_fail_key, limit=10, window_seconds=60.0)
-    rate_limiter.check_login_lock(email_key)
+    try:
+        rate_limiter.check_login_lock(email_key)
+    except AppError:
+        rate_limiter.record_failure(ip_fail_key, window_seconds=60.0)
+        raise
 
     row = (
         await session.execute(
@@ -1048,6 +1052,19 @@ async def grant_member(
         details={"user_id": str(target_user.id), "role": membership.role, "version": 1},
         ip=ip,
     )
+    if target_user.id != access.user.id:
+        from app.modules.platform.service import create_notification
+
+        await create_notification(
+            session,
+            firm_id=access.user.firm_id,
+            user_id=target_user.id,
+            case_id=access.case.id,
+            kind="access",
+            title=f"You were added to {access.case.name}",
+            body=f"{access.user.display_name} granted you {membership.role} access.",
+            target={"type": "case", "caseId": str(access.case.id)},
+        )
     await session.commit()
 
     return MemberItem(

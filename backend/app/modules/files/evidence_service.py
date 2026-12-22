@@ -600,6 +600,23 @@ async def create_correction(
         details={"field_key": entry.field_key, "value_state": entry.value_state},
         ip=ip,
     )
+    from app.modules.platform.service import notify_case_members
+
+    await notify_case_members(
+        session,
+        firm_id=access.user.firm_id,
+        case_id=access.case.id,
+        actor_user_id=access.user.id,
+        roles={"partner"},
+        kind="evidence",
+        title=f"{access.user.display_name} corrected an evidence value",
+        body=f"Field '{entry.field_key}' has a corrected value awaiting approval.",
+        target={
+            "type": "evidence",
+            "caseId": str(access.case.id),
+            "entryId": str(entry.id),
+        },
+    )
     concurrent_replay = await store_idempotency_key(
         session,
         user_id=access.user.id,
@@ -656,6 +673,22 @@ async def approve_evidence_entry(
         request_id=request_id,
         details={"field_key": entry.field_key},
         ip=ip,
+    )
+    from app.modules.platform.service import notify_case_members
+
+    await notify_case_members(
+        session,
+        firm_id=access.user.firm_id,
+        case_id=access.case.id,
+        actor_user_id=access.user.id,
+        kind="evidence",
+        title=f"{access.user.display_name} approved an evidence value",
+        body=f"Field '{entry.field_key}' has been approved.",
+        target={
+            "type": "evidence",
+            "caseId": str(access.case.id),
+            "entryId": str(entry.id),
+        },
     )
     await session.commit()
     return await _load_entry_response(session, entry=entry, access=access)

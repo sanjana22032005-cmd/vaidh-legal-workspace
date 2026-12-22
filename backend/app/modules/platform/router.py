@@ -9,20 +9,20 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import check_db_connection, get_db
 from app.core.errors import AppError
-from app.modules.identity.models import User
+from app.modules.identity.models import Case, CaseMembership, User
 from app.modules.identity.policy import CasePolicy
-from app.modules.identity.router import get_current_auth
+from app.modules.identity.router import get_current_auth, require_csrf
 from app.modules.identity.schemas import UserRef
 from app.modules.identity.service import AuthenticatedContext
-from app.modules.platform.models import AuditLog
+from app.modules.platform.models import AuditLog, Notification
 
 router = APIRouter(tags=["platform"])
 
@@ -307,3 +307,423 @@ async def list_case_audit(
         else None
     )
     return AuditLogResponse(items=items, next_cursor=next_cursor)
+
+
+# ---------------------------------------------------------------------------
+# Notifications (persistent, firm/user/case scoped)
+# ---------------------------------------------------------------------------
+
+NotificationKind = Literal["review", "approval", "merge", "comment", "evidence", "access"]
+
+
+class NotificationItem(BaseModel):
+    id: uuid.UUID
+    kind: NotificationKind
+    title: str
+    body: str
+    case_id: uuid.UUID | None = None
+    case_name: str | None = None
+    created_at: datetime
+    read: bool
+    read_at: datetime | None = None
+    target: dict[str, Any] | None = None
+
+
+class NotificationListResponse(BaseModel):
+    items: list[NotificationItem]
+    unread_count: int
+    next_cursor: str | None = None
+
+
+class MarkAllReadResponse(BaseModel):
+    updated: int
+
+
+def _visible_notifications_clause(user: User):
+    active_case_ids = select(CaseMembership.case_id).where(
+        CaseMembership.user_id == user.id,
+        CaseMembership.firm_id == user.firm_id,
+        CaseMembership.status == "active",
+    )
+    return and_(
+        Notification.user_id == user.id,
+        Notification.firm_id == user.firm_id,
+        or_(Notification.case_id.is_(None), Notification.case_id.in_(active_case_ids)),
+    )
+
+
+def _to_notification_item(row: Notification, case_name: str | None) -> NotificationItem:
+    return NotificationItem(
+        id=row.id,
+        kind=row.kind,  # type: ignore[arg-type]
+        title=row.title,
+        body=row.body,
+        case_id=row.case_id,
+        case_name=case_name,
+        created_at=row.created_at,
+        read=row.read_at is not None,
+        read_at=row.read_at,
+        target=row.target,
+    )
+
+
+@router.get(
+    "/notifications",
+    response_model=NotificationListResponse,
+    summary="List persistent notifications for the authenticated user",
+)
+async def list_notifications(
+    unread_only: bool = Query(default=False),
+    limit: int = Query(default=50, ge=1, le=200),
+    cursor: str | None = Query(default=None),
+    ctx: AuthenticatedContext = Depends(get_current_auth),
+    db: AsyncSession = Depends(get_db),
+) -> NotificationListResponse:
+    base_clause = _visible_notifications_clause(ctx.user)
+    unread_count = int(
+        (
+            await db.scalar(
+                select(func.count(Notification.id)).where(
+                    base_clause, Notification.read_at.is_(None)
+                )
+            )
+        )
+        or 0
+    )
+
+    stmt = (
+        select(Notification, Case.name.label("case_name"))
+        .outerjoin(
+            Case,
+            and_(Case.id == Notification.case_id, Case.firm_id == ctx.user.firm_id),
+        )
+        .where(base_clause)
+    )
+    if unread_only:
+        stmt = stmt.where(Notification.read_at.is_(None))
+    if cursor is not None and cursor.strip() != "":
+        cur_dt, cur_id = _decode_cursor(cursor.strip())
+        stmt = stmt.where(
+            or_(
+                Notification.created_at < cur_dt,
+                and_(Notification.created_at == cur_dt, Notification.id < cur_id),
+            )
+        )
+    stmt = stmt.order_by(Notification.created_at.desc(), Notification.id.desc()).limit(limit + 1)
+    rows = list((await db.execute(stmt)).all())
+    has_more = len(rows) > limit
+    page = rows[:limit]
+    items = [_to_notification_item(r.Notification, r.case_name) for r in page]
+    next_cursor = (
+        _encode_cursor(page[-1].Notification.created_at, page[-1].Notification.id)
+        if has_more and page
+        else None
+    )
+    return NotificationListResponse(
+        items=items, unread_count=unread_count, next_cursor=next_cursor
+    )
+
+
+async def _load_owned_notification(
+    db: AsyncSession, *, user: User, notification_id: str
+) -> tuple[Notification, str | None]:
+    try:
+        nid = uuid.UUID(notification_id)
+    except (ValueError, TypeError) as exc:
+        raise AppError(
+            status_code=404, code="not_found", message="Notification not found."
+        ) from exc
+    row = (
+        await db.execute(
+            select(Notification, Case.name.label("case_name"))
+            .outerjoin(
+                Case,
+                and_(Case.id == Notification.case_id, Case.firm_id == user.firm_id),
+            )
+            .where(_visible_notifications_clause(user), Notification.id == nid)
+        )
+    ).first()
+    if row is None:
+        raise AppError(status_code=404, code="not_found", message="Notification not found.")
+    return row.Notification, row.case_name
+
+
+@router.post(
+    "/notifications/{notification_id}/read",
+    response_model=NotificationItem,
+    summary="Mark a notification as read",
+)
+async def mark_notification_read(
+    notification_id: str,
+    ctx: AuthenticatedContext = Depends(require_csrf),
+    db: AsyncSession = Depends(get_db),
+) -> NotificationItem:
+    notif, case_name = await _load_owned_notification(
+        db, user=ctx.user, notification_id=notification_id
+    )
+    if notif.read_at is None:
+        notif.read_at = datetime.now(UTC)
+        await db.commit()
+    return _to_notification_item(notif, case_name)
+
+
+@router.post(
+    "/notifications/{notification_id}/unread",
+    response_model=NotificationItem,
+    summary="Mark a notification as unread",
+)
+async def mark_notification_unread(
+    notification_id: str,
+    ctx: AuthenticatedContext = Depends(require_csrf),
+    db: AsyncSession = Depends(get_db),
+) -> NotificationItem:
+    notif, case_name = await _load_owned_notification(
+        db, user=ctx.user, notification_id=notification_id
+    )
+    if notif.read_at is not None:
+        notif.read_at = None
+        await db.commit()
+    return _to_notification_item(notif, case_name)
+
+
+@router.post(
+    "/notifications/read-all",
+    response_model=MarkAllReadResponse,
+    summary="Mark all visible notifications as read",
+)
+async def mark_all_notifications_read(
+    ctx: AuthenticatedContext = Depends(require_csrf),
+    db: AsyncSession = Depends(get_db),
+) -> MarkAllReadResponse:
+    now = datetime.now(UTC)
+    result = await db.execute(
+        update(Notification)
+        .where(_visible_notifications_clause(ctx.user), Notification.read_at.is_(None))
+        .values(read_at=now)
+    )
+    await db.commit()
+    return MarkAllReadResponse(updated=int(result.rowcount or 0))
+
+
+@router.delete(
+    "/notifications/{notification_id}",
+    status_code=204,
+    summary="Delete a notification owned by the authenticated user",
+)
+async def delete_notification(
+    notification_id: str,
+    ctx: AuthenticatedContext = Depends(require_csrf),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    notif, _case_name = await _load_owned_notification(
+        db, user=ctx.user, notification_id=notification_id
+    )
+    await db.delete(notif)
+    await db.commit()
+    return Response(status_code=204)
+
+
+# ---------------------------------------------------------------------------
+# Cross-case Recent Activity (reuses append-only audit_log with strict RBAC)
+# ---------------------------------------------------------------------------
+
+_PARTNER_ONLY_ACTIVITY_PREFIXES = ("access.", "members.", "invitations.", "audit.", "case.")
+_ACTIVITY_ALLOWED_ACTIONS = frozenset(
+    {
+        "case.created",
+        "case.updated",
+        "source.uploaded",
+        "document.created",
+        "document.exported",
+        "branch.created",
+        "revision.saved",
+        "revision.restored",
+        "edit.conflict_resolved",
+        "comment.created",
+        "evidence.extracted",
+        "evidence.corrected",
+        "evidence.approved",
+        "evidence.approval_revoked",
+        "review.created",
+        "review.submitted",
+        "review.changes_requested",
+        "review.approved",
+        "review.approval_revoked",
+        "review.state_changed",
+        "merge.executed",
+        "ai.proposal_accepted",
+        "ai.proposal_rejected",
+        "access.member_granted",
+        "access.member_updated",
+        "access.member_revoked",
+    }
+)
+_ACTIVITY_SUMMARIES: dict[str, str] = {
+    "case.created": "Created the case",
+    "case.updated": "Updated case settings",
+    "source.uploaded": "Uploaded a source document",
+    "document.created": "Created a working document",
+    "document.exported": "Exported a revision",
+    "branch.created": "Created a draft branch",
+    "revision.saved": "Saved a document version",
+    "revision.restored": "Restored a previous version",
+    "edit.conflict_resolved": "Resolved an edit conflict",
+    "comment.created": "Added a comment",
+    "evidence.extracted": "Extracted evidence fields",
+    "evidence.corrected": "Corrected an evidence value",
+    "evidence.approved": "Approved an evidence value",
+    "evidence.approval_revoked": "Revoked an evidence approval",
+    "review.created": "Opened a review request",
+    "review.submitted": "Submitted a review request",
+    "review.changes_requested": "Requested changes on a review",
+    "review.approved": "Approved a review request",
+    "review.approval_revoked": "Revoked a review approval",
+    "review.state_changed": "Updated review state",
+    "merge.executed": "Merged approved changes",
+    "ai.proposal_accepted": "Accepted an AI suggestion",
+    "ai.proposal_rejected": "Rejected an AI suggestion",
+    "access.member_granted": "Added a member to the case",
+    "access.member_updated": "Updated a member's access",
+    "access.member_revoked": "Revoked a member's access",
+}
+
+
+class ActivityEventItem(BaseModel):
+    id: uuid.UUID
+    occurred_at: datetime
+    case_id: uuid.UUID
+    case_name: str
+    actor: AuditActorUser | AuditActorSystem
+    action: str
+    summary: str
+    outcome: str
+    entity_type: str
+    entity_id: uuid.UUID | None = None
+    document_id: uuid.UUID | None = None
+    branch_id: uuid.UUID | None = None
+    revision_id: uuid.UUID | None = None
+    details: dict[str, Any]
+
+
+class ActivityResponse(BaseModel):
+    items: list[ActivityEventItem]
+    next_cursor: str | None = None
+
+
+@router.get(
+    "/activity",
+    response_model=ActivityResponse,
+    summary="Authorized cross-case recent activity derived from audit_log",
+)
+async def list_recent_activity(
+    limit: int = Query(default=20, ge=1, le=100),
+    cursor: str | None = Query(default=None),
+    ctx: AuthenticatedContext = Depends(get_current_auth),
+    db: AsyncSession = Depends(get_db),
+) -> ActivityResponse:
+    """Return recent authorized events across cases where caller holds active membership."""
+    partner_safe_actions = sorted(_ACTIVITY_ALLOWED_ACTIONS)
+    non_partner_safe_actions = sorted(
+        a for a in _ACTIVITY_ALLOWED_ACTIONS if not a.startswith(_PARTNER_ONLY_ACTIVITY_PREFIXES)
+    )
+
+    stmt = (
+        select(
+            AuditLog,
+            Case.name.label("case_name"),
+            CaseMembership.role.label("caller_role"),
+        )
+        .join(
+            CaseMembership,
+            and_(
+                CaseMembership.case_id == AuditLog.case_id,
+                CaseMembership.firm_id == ctx.user.firm_id,
+                CaseMembership.user_id == ctx.user.id,
+                CaseMembership.status == "active",
+            ),
+        )
+        .join(
+            Case,
+            and_(Case.id == AuditLog.case_id, Case.firm_id == ctx.user.firm_id),
+        )
+        .where(
+            AuditLog.firm_id == ctx.user.firm_id,
+            AuditLog.outcome == "success",
+            or_(
+                and_(
+                    CaseMembership.role == "partner",
+                    AuditLog.action.in_(partner_safe_actions),
+                ),
+                and_(
+                    CaseMembership.role != "partner",
+                    AuditLog.action.in_(non_partner_safe_actions),
+                ),
+            ),
+        )
+    )
+
+    if cursor is not None and cursor.strip() != "":
+        cur_dt, cur_id = _decode_cursor(cursor.strip())
+        stmt = stmt.where(
+            or_(
+                AuditLog.occurred_at < cur_dt,
+                and_(AuditLog.occurred_at == cur_dt, AuditLog.id < cur_id),
+            )
+        )
+
+    stmt = stmt.order_by(AuditLog.occurred_at.desc(), AuditLog.id.desc()).limit(limit + 1)
+    rows = list((await db.execute(stmt)).all())
+    has_more = len(rows) > limit
+    page = rows[:limit]
+
+    user_ids = {r.AuditLog.actor_user_id for r in page if r.AuditLog.actor_user_id is not None}
+    users: dict[uuid.UUID, User] = {}
+    if user_ids:
+        for u in (
+            await db.scalars(
+                select(User).where(User.id.in_(user_ids), User.firm_id == ctx.user.firm_id)
+            )
+        ).all():
+            users[u.id] = u
+
+    items: list[ActivityEventItem] = []
+    for row in page:
+        log = row.AuditLog
+        show_email = row.caller_role == "partner"
+        if log.actor_kind == "user" and log.actor_user_id in users:
+            u = users[log.actor_user_id]
+            actor: AuditActorUser | AuditActorSystem = AuditActorUser(
+                user=UserRef(
+                    id=u.id,
+                    display_name=u.display_name,
+                    email=u.email if show_email else None,
+                )
+            )
+        else:
+            actor = AuditActorSystem()
+        assert log.case_id is not None
+        items.append(
+            ActivityEventItem(
+                id=log.id,
+                occurred_at=log.occurred_at,
+                case_id=log.case_id,
+                case_name=row.case_name,
+                actor=actor,
+                action=log.action,
+                summary=_ACTIVITY_SUMMARIES.get(log.action, log.action.replace(".", " ")),
+                outcome=log.outcome,
+                entity_type=log.entity_type,
+                entity_id=log.entity_id,
+                document_id=log.document_id,
+                branch_id=log.branch_id,
+                revision_id=log.revision_id,
+                details=_sanitize_details(log.details),
+            )
+        )
+
+    next_cursor = (
+        _encode_cursor(page[-1].AuditLog.occurred_at, page[-1].AuditLog.id)
+        if has_more and page
+        else None
+    )
+    return ActivityResponse(items=items, next_cursor=next_cursor)

@@ -767,6 +767,24 @@ export interface AuditQuery extends PageQuery {
   to?: IsoTimestamp;
 }
 
+/** Cross-case authorized activity item derived from append-only audit_log. */
+export interface ActivityEvent {
+  id: Uuid;
+  occurred_at: IsoTimestamp;
+  case_id: Uuid;
+  case_name: string;
+  actor: AuditActor;
+  action: string;
+  summary: string;
+  outcome: string;
+  entity_type: string;
+  entity_id: Uuid | null;
+  document_id: Uuid | null;
+  branch_id: Uuid | null;
+  revision_id: Uuid | null;
+  details: Record<string, unknown>;
+}
+
 // ---------- §4.14 Health ----------
 
 export interface HealthResponse {

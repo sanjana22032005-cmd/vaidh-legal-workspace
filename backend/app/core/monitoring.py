@@ -19,6 +19,7 @@ _SENSITIVE_KEYS = frozenset(
         "confirm_password",
         "db_password",
         "postgres_password",
+        "database_url",
         "api_key",
         "gemini_api_key",
         "google_client_secret",
@@ -48,6 +49,18 @@ _SENSITIVE_KEYS = frozenset(
         "body",
         "plain_text",
         "content",
+        "quote",
+        "text",
+        "blocks",
+        "search_text",
+        "original_filename",
+        "file_path",
+        "client_name",
+        "display_name",
+        "full_name",
+        "x-forwarded-for",
+        "ip",
+        "ip_address",
     }
 )
 
@@ -117,7 +130,13 @@ def _before_breadcrumb(crumb: dict[str, Any], _hint: dict[str, Any]) -> dict[str
     return scrub_event_data(crumb)
 
 
-def init_sentry(*, dsn: str, environment: str, release: str = "") -> bool:
+def init_sentry(
+    *,
+    dsn: str,
+    environment: str,
+    release: str = "",
+    traces_sample_rate: float = 0.0,
+) -> bool:
     """Initialize Sentry once if a DSN is provided. Returns True when enabled."""
     global _INITIALIZED
     cleaned_dsn = dsn.strip()
@@ -126,12 +145,13 @@ def init_sentry(*, dsn: str, environment: str, release: str = "") -> bool:
 
     import sentry_sdk
 
+    clamped_rate = max(0.0, min(1.0, float(traces_sample_rate)))
     resolved_release = release.strip() or "vaidh-backend@0.1.0"
     sentry_sdk.init(
         dsn=cleaned_dsn,
         environment=environment.strip() or "development",
         release=resolved_release,
-        traces_sample_rate=0.0,
+        traces_sample_rate=clamped_rate,
         data_collection={
             "user_info": False,
             "cookies": {"mode": "off"},

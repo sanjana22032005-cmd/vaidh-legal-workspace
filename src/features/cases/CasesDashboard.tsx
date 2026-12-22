@@ -10,12 +10,11 @@ import { SegmentedControl } from "@/components/data/SegmentedControl";
 import { StatTile } from "@/components/data/StatTile";
 import { StatusBadge } from "@/components/data/badges";
 import { AppLink } from "@/components/nav/AppLink";
-import { destinationFor } from "@/features/notifications/model";
 import { useNotifications } from "@/features/notifications/useNotifications";
 import { formatDateTime } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import type { Destination } from "@/lib/nav";
 import { useMe, useSession } from "@/features/auth/session";
-import { api, describeError, type CaseStatus, type CaseSummary } from "@/lib/api";
+import { api, describeError, type ActivityEvent, type CaseStatus, type CaseSummary } from "@/lib/api";
 import { useAsync } from "@/lib/hooks/useAsync";
 import { CaseList } from "./CaseList";
 import { filterCases } from "./search";
@@ -29,11 +28,30 @@ const QUICK =
   "flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-sm font-medium transition-colors hover:bg-accent/50";
 
 /**
- * Dashboard. Uses only GET /cases (C1) and what GET /auth/me (A3) already returned: the
- * counts come from the caller's own memberships and the search filters the cases already
- * loaded. There is no firm-wide summary or activity endpoint; "Recent activity" shows the
- * caller's notifications, which are sample records until an endpoint exists.
+ * Dashboard. Uses GET /cases (C1), GET /auth/me (A3), persistent notifications, and
+ * GET /activity (authorized cross-case recent activity derived from append-only audit_log).
  */
+function activityDestination(item: ActivityEvent): Destination {
+  if (item.document_id && (item.action.startsWith("review.") || item.action.startsWith("merge.")) && item.entity_id) {
+    return { to: "review", caseId: item.case_id, docId: item.document_id, reviewId: item.entity_id };
+  }
+  if (item.document_id) {
+    return {
+      to: "document",
+      caseId: item.case_id,
+      docId: item.document_id,
+      ...(item.branch_id ? { branch: item.branch_id } : {}),
+    };
+  }
+  if (item.action.startsWith("evidence.")) {
+    return { to: "evidence", caseId: item.case_id };
+  }
+  if (item.action.startsWith("access.")) {
+    return { to: "case", caseId: item.case_id, tab: "members" };
+  }
+  return { to: "case", caseId: item.case_id, tab: "workspace" };
+}
+
 export function CasesDashboard({
   status,
   onStatusChange,
@@ -48,6 +66,7 @@ export function CasesDashboard({
   const [createOpen, setCreateOpen] = useState(false);
   const [query, setQuery] = useState("");
   const notifications = useNotifications();
+  const activity = useAsync((signal) => api.activity.list({ limit: 6 }, { signal }), []);
 
   const firstPage = useAsync(
     (signal) =>
@@ -93,7 +112,7 @@ export function CasesDashboard({
   const term = query.trim();
   const shown = filterCases(cases, query);
   const memberships = me.case_memberships;
-  const recent = notifications.items.slice(0, 4);
+  const recentActivity = activity.data?.items ?? [];
 
   return (
     <div className="mx-auto w-full max-w-[88rem] px-4 py-6 sm:px-6 lg:py-8">
@@ -233,57 +252,48 @@ export function CasesDashboard({
               <h2 id="recent-activity" className="eyebrow">
                 Recent activity
               </h2>
-              {notifications.available ? <StatusBadge tone="outline">Sample</StatusBadge> : null}
             </div>
             <div className="panel mt-2 overflow-hidden">
-              {!notifications.available ? (
-                <p className="px-4 py-4 text-sm leading-relaxed text-muted-foreground">
-                  Activity across your cases is not available yet. Each case keeps its own record under Audit.
-                </p>
-              ) : notifications.status === "loading" && recent.length === 0 ? (
+              {activity.status === "loading" ? (
                 <div role="status" aria-label="Loading recent activity" className="space-y-3 px-4 py-4">
                   <Skeleton className="h-4 w-4/5" />
                   <Skeleton className="h-4 w-3/5" />
                   <Skeleton className="h-4 w-2/3" />
                 </div>
-              ) : notifications.status === "error" ? (
+              ) : activity.status === "error" ? (
                 <div className="px-4 py-4 text-sm text-muted-foreground">
                   <p>Recent activity could not be loaded.</p>
-                  <Button variant="outline" size="sm" className="mt-3" onClick={notifications.reload}>
+                  <Button variant="outline" size="sm" className="mt-3" onClick={activity.refetch}>
                     Try again
                   </Button>
                 </div>
-              ) : recent.length === 0 ? (
-                <p className="px-4 py-4 text-sm leading-relaxed text-muted-foreground">Nothing has happened on your cases yet.</p>
+              ) : recentActivity.length === 0 ? (
+                <p className="px-4 py-4 text-sm leading-relaxed text-muted-foreground">
+                  Nothing has happened on your cases yet.
+                </p>
               ) : (
                 <>
                   <ul className="divide-y">
-                    {recent.map((item) => {
-                      const link = destinationFor(item.target);
-                      const body = (
-                        <>
+                    {recentActivity.map((item) => (
+                      <li key={item.id}>
+                        <AppLink
+                          dest={activityDestination(item)}
+                          className="block px-4 py-3 transition-colors hover:bg-accent/50"
+                        >
                           <span className="flex items-start gap-2">
-                            <span aria-hidden className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", item.read ? "bg-border" : "bg-brass")} />
-                            <span className={cn("min-w-0 text-sm leading-snug", !item.read && "font-medium")}>{item.title}</span>
+                            <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brass" />
+                            <span className="min-w-0 text-sm leading-snug">
+                              {item.actor.kind === "user" ? `${item.actor.user.display_name}: ` : ""}
+                              {item.summary}
+                            </span>
                           </span>
                           <span className="mt-1 block pl-3.5 text-xs text-muted-foreground">
-                            {item.case_name ? `${item.case_name} · ` : ""}
-                            <time dateTime={item.created_at}>{formatDateTime(item.created_at)}</time>
+                            {item.case_name} ·{" "}
+                            <time dateTime={item.occurred_at}>{formatDateTime(item.occurred_at)}</time>
                           </span>
-                        </>
-                      );
-                      return (
-                        <li key={item.id}>
-                          {link ? (
-                            <AppLink dest={link.dest} className="block px-4 py-3 transition-colors hover:bg-accent/50">
-                              {body}
-                            </AppLink>
-                          ) : (
-                            <div className="px-4 py-3">{body}</div>
-                          )}
-                        </li>
-                      );
-                    })}
+                        </AppLink>
+                      </li>
+                    ))}
                   </ul>
                   <AppLink
                     dest={{ to: "notifications" }}
@@ -294,11 +304,6 @@ export function CasesDashboard({
                 </>
               )}
             </div>
-            {notifications.available ? (
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                Taken from your sample notifications. Nothing is delivered live.
-              </p>
-            ) : null}
           </section>
         </aside>
       </div>

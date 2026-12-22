@@ -1,7 +1,7 @@
-import type { AuditApi, InvitationsApi, MembersApi } from "../contract";
+import type { ActivityApi, AuditApi, InvitationsApi, MembersApi } from "../contract";
 import { setCsrfToken } from "../csrf";
 import { http } from "../http";
-import type { AuditEvent, CreatedInvitation, Invitation, Member, Page, RedeemInvitationResponse } from "../types";
+import type { ActivityEvent, AuditEvent, CreatedInvitation, Invitation, Member, Page, RedeemInvitationResponse } from "../types";
 
 const seg = encodeURIComponent;
 const members = (caseId: string) => `/cases/${seg(caseId)}/members`;
@@ -57,6 +57,16 @@ export const realInvitationsApi: InvitationsApi = {
 export const realAuditApi: AuditApi = {
   async list(caseId, query, options) {
     const { data } = await http.get<Page<AuditEvent>>(`/cases/${seg(caseId)}/audit`, {
+      query: { ...query },
+      ...options,
+    });
+    return data;
+  },
+};
+
+export const realActivityApi: ActivityApi = {
+  async list(query, options) {
+    const { data } = await http.get<Page<ActivityEvent>>("/activity", {
       query: { ...query },
       ...options,
     });

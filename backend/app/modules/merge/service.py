@@ -1147,6 +1147,23 @@ async def submit_review(
         details={"from": prev_state, "to": "in_review", "reason": payload.note.strip() or None},
         ip=ip,
     )
+    from app.modules.platform.service import notify_case_members
+
+    await notify_case_members(
+        session,
+        firm_id=access.user.firm_id,
+        case_id=access.case.id,
+        actor_user_id=access.user.id,
+        kind="review",
+        title=f"{access.user.display_name} submitted a review request",
+        body=f"“{review.title}” is ready for review.",
+        target={
+            "type": "review",
+            "caseId": str(access.case.id),
+            "documentId": str(doc.id),
+            "reviewId": str(review.id),
+        },
+    )
     await session.commit()
     return await _review_response(session, review, show_email=access.role == "partner")
 
@@ -1208,6 +1225,23 @@ async def request_changes(
         request_id=request_id,
         details={"from": "in_review", "to": "changes_requested", "reason": reason},
         ip=ip,
+    )
+    from app.modules.platform.service import notify_case_members
+
+    await notify_case_members(
+        session,
+        firm_id=access.user.firm_id,
+        case_id=access.case.id,
+        actor_user_id=access.user.id,
+        kind="review",
+        title=f"{access.user.display_name} requested changes on a review",
+        body=f"“{review.title}” needs updates before approval.",
+        target={
+            "type": "review",
+            "caseId": str(access.case.id),
+            "documentId": str(doc.id),
+            "reviewId": str(review.id),
+        },
     )
     await session.commit()
     return await _review_response(session, review, show_email=access.role == "partner")
@@ -1410,6 +1444,23 @@ async def create_approval(
         },
         ip=ip,
     )
+    from app.modules.platform.service import notify_case_members
+
+    await notify_case_members(
+        session,
+        firm_id=access.user.firm_id,
+        case_id=access.case.id,
+        actor_user_id=access.user.id,
+        kind="approval",
+        title=f"{access.user.display_name} approved a review",
+        body=f"“{review.title}” was approved and is ready to merge.",
+        target={
+            "type": "review",
+            "caseId": str(access.case.id),
+            "documentId": str(doc.id),
+            "reviewId": str(review.id),
+        },
+    )
     body = CreateApprovalResponse(
         approval=_approval_response(
             approval,
@@ -1518,6 +1569,23 @@ async def revoke_approval(
             "cause": "manual_revoke",
         },
         ip=ip,
+    )
+    from app.modules.platform.service import notify_case_members
+
+    await notify_case_members(
+        session,
+        firm_id=access.user.firm_id,
+        case_id=access.case.id,
+        actor_user_id=access.user.id,
+        kind="approval",
+        title=f"{access.user.display_name} revoked a review approval",
+        body=f"Approval for “{review.title}” was revoked.",
+        target={
+            "type": "review",
+            "caseId": str(access.case.id),
+            "documentId": str(doc.id),
+            "reviewId": str(review.id),
+        },
     )
     await session.commit()
     approver = await session.get(User, approval.approved_by)
@@ -1903,6 +1971,23 @@ async def execute_merge(
             "carried_comments": len(carried_ids),
         },
         ip=ip,
+    )
+    from app.modules.platform.service import notify_case_members
+
+    await notify_case_members(
+        session,
+        firm_id=access.user.firm_id,
+        case_id=access.case.id,
+        actor_user_id=access.user.id,
+        kind="merge",
+        title=f"{access.user.display_name} merged a review",
+        body=f"“{review.title}” was merged into {target_branch.name}.",
+        target={
+            "type": "review",
+            "caseId": str(access.case.id),
+            "documentId": str(doc.id),
+            "reviewId": str(review.id),
+        },
     )
     concurrent_replay = await store_idempotency_key(
         session,

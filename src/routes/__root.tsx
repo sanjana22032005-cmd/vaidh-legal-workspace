@@ -11,7 +11,6 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 import { captureFrontendException } from "../lib/monitoring";
 import { NotFoundScreen } from "@/components/feedback/states";
 import { Toaster } from "@/components/ui/sonner";
@@ -29,7 +28,6 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
     captureFrontendException(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
@@ -70,20 +68,26 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Vaidh · Legal document workspace" },
+      { title: "VAIDH Legal Workspace" },
       {
         name: "description",
         content:
-          "Vaidh is a workspace for legal case files, collaborative drafting, evidence review and partner approvals.",
+          "VAIDH Legal Workspace provides legal case files, collaborative drafting, evidence review, and partner approvals.",
       },
-      { property: "og:title", content: "Vaidh · Legal document workspace" },
+      { property: "og:title", content: "VAIDH Legal Workspace" },
       {
         property: "og:description",
         content:
-          "Case files, collaborative drafting, evidence review and partner approvals in one workspace.",
+          "Case files, collaborative drafting, evidence review, and partner approvals in one secure workspace.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "VAIDH Legal Workspace" },
+      {
+        name: "twitter:description",
+        content:
+          "Case files, collaborative drafting, evidence review, and partner approvals in one secure workspace.",
+      },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

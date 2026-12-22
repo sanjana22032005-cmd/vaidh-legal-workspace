@@ -8,18 +8,23 @@ export function InlineNotice({
   children,
   className,
 }: {
-  kind?: "problem" | "note";
+  kind?: "problem" | "note" | "warning";
   children: ReactNode;
   className?: string;
 }) {
   const problem = kind === "problem";
-  const Icon = problem ? AlertCircle : Info;
+  const warning = kind === "warning";
+  const Icon = problem || warning ? AlertCircle : Info;
   return (
     <div
       role={problem ? "alert" : "note"}
       className={cn(
         "flex gap-2.5 rounded-md border px-3.5 py-2.5 text-sm",
-        problem ? "border-destructive/25 bg-destructive-soft text-destructive" : "border-border bg-secondary/70 text-muted-foreground",
+        problem
+          ? "border-destructive/25 bg-destructive-soft text-destructive"
+          : warning
+            ? "border-amber-500/35 bg-amber-50 text-amber-950 dark:border-amber-400/30 dark:bg-amber-950/35 dark:text-amber-100"
+            : "border-border bg-secondary/70 text-muted-foreground",
         className,
       )}
     >

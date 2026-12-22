@@ -33,6 +33,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         dsn=settings.sentry_dsn,
         environment=settings.app_env,
         release=settings.sentry_release,
+        traces_sample_rate=settings.sentry_traces_sample_rate,
     )
     yield
     await dispose_engine()
@@ -46,7 +47,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.app_name,
         version="0.1.0",
-        openapi_url="/openapi.json",
+        openapi_url="/openapi.json" if docs_enabled else None,
         docs_url="/docs" if docs_enabled else None,
         redoc_url="/redoc" if docs_enabled else None,
         lifespan=lifespan,
@@ -91,6 +92,15 @@ def create_app() -> FastAPI:
         response.headers.setdefault("X-Request-Id", request_id)
         response.headers.setdefault("Cache-Control", "no-store")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
+        if not settings.is_development:
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         return response
 
     register_exception_handlers(app)

@@ -11,6 +11,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     SmallInteger,
     Text,
@@ -148,3 +149,72 @@ class AuditLog(Base):
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )
     ip: Mapped[str | None] = mapped_column(INET, nullable=True)
+
+
+class Notification(Base):
+    """Persistent firm- and user-scoped notification record."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "firm_id"],
+            ["users.id", "users.firm_id"],
+            ondelete="RESTRICT",
+            name="fk_notifications_user_firm",
+        ),
+        ForeignKeyConstraint(
+            ["case_id", "firm_id"],
+            ["cases.id", "cases.firm_id"],
+            ondelete="RESTRICT",
+            name="fk_notifications_case_firm",
+        ),
+        CheckConstraint(
+            "kind IN ('review','approval','merge','comment','evidence','access')",
+            name="kind",
+        ),
+        CheckConstraint("char_length(title) BETWEEN 1 AND 240", name="title_len"),
+        CheckConstraint("char_length(body) <= 1000", name="body_len"),
+        CheckConstraint(
+            "target IS NULL OR ("
+            "jsonb_typeof(target) = 'object' AND pg_column_size(target) <= 2048"
+            ")",
+            name="target_object_size",
+        ),
+        Index(
+            "ix_notifications_user_firm_created_desc",
+            "user_id",
+            "firm_id",
+            text("created_at DESC"),
+            text("id DESC"),
+        ),
+        Index(
+            "ix_notifications_user_firm_unread",
+            "user_id",
+            "firm_id",
+            postgresql_where=text("read_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid7,
+        server_default=text("gen_random_uuid()"),
+    )
+    firm_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("firms.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    case_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    target: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True
+    )
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )

@@ -12,7 +12,17 @@ import { cn } from "@/lib/utils";
 import { KIND_LABEL, destinationFor, filterNotifications, type NotificationFilter } from "./model";
 import { useNotifications } from "./useNotifications";
 
-function Row({ item, onRead }: { item: AppNotification; onRead: (id: string) => void }) {
+function Row({
+  item,
+  onRead,
+  onUnread,
+  onDelete,
+}: {
+  item: AppNotification;
+  onRead: (id: string) => void;
+  onUnread?: ((id: string) => void) | undefined;
+  onDelete?: ((id: string) => void) | undefined;
+}) {
   const link = destinationFor(item.target);
   return (
     <li
@@ -48,6 +58,15 @@ function Row({ item, onRead }: { item: AppNotification; onRead: (id: string) => 
             <Button size="sm" variant="ghost" onClick={() => onRead(item.id)}>
               Mark as read
             </Button>
+          ) : onUnread ? (
+            <Button size="sm" variant="ghost" onClick={() => onUnread(item.id)}>
+              Mark as unread
+            </Button>
+          ) : null}
+          {onDelete ? (
+            <Button size="sm" variant="ghost" onClick={() => onDelete(item.id)}>
+              Delete
+            </Button>
           ) : null}
         </div>
       </div>
@@ -62,11 +81,32 @@ export function NotificationsScreen({
   filter: NotificationFilter;
   onFilterChange: (filter: NotificationFilter) => void;
 }) {
-  const { available, status, items, unread, error, reload, markRead, markAllRead } = useNotifications();
+  const {
+    available,
+    isSample,
+    canMarkUnread,
+    canDelete,
+    status,
+    items,
+    unread,
+    error,
+    reload,
+    markRead,
+    markUnread,
+    markAllRead,
+    remove,
+  } = useNotifications();
   const shown = filterNotifications(items, filter);
 
   async function read(id: string) {
     if (!(await markRead(id))) toast.error("That could not be marked as read. The list was refreshed.");
+  }
+  async function unreadOne(id: string) {
+    if (!(await markUnread(id))) toast.error("That could not be marked as unread. The list was refreshed.");
+  }
+  async function deleteOne(id: string) {
+    if (await remove(id)) toast.success("Notification deleted.");
+    else toast.error("That notification could not be deleted. The list was refreshed.");
   }
   async function readAll() {
     if (await markAllRead()) toast.success("All notifications marked as read.");
@@ -97,10 +137,12 @@ export function NotificationsScreen({
         </div>
       ) : (
         <>
-          <p className="mt-6 rounded-md border bg-secondary/70 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            Sample notifications. Nothing is delivered by email or pushed live: the list is read when
-            the page opens, and read marks last until you reload.
-          </p>
+          {isSample ? (
+            <p className="mt-6 rounded-md border bg-secondary/70 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+              Sample notifications. Nothing is delivered by email or pushed live: the list is read when
+              the page opens, and read marks last until you reload.
+            </p>
+          ) : null}
           <div className="mt-5 flex items-center justify-between gap-3">
             <SegmentedControl
               label="Show"
@@ -127,7 +169,13 @@ export function NotificationsScreen({
             ) : (
               <ul className="divide-y" aria-label="Notifications">
                 {shown.map((item) => (
-                  <Row key={item.id} item={item} onRead={(id) => void read(id)} />
+                  <Row
+                    key={item.id}
+                    item={item}
+                    onRead={(id) => void read(id)}
+                    onUnread={canMarkUnread ? (id) => void unreadOne(id) : undefined}
+                    onDelete={canDelete ? (id) => void deleteOne(id) : undefined}
+                  />
                 ))}
               </ul>
             )}

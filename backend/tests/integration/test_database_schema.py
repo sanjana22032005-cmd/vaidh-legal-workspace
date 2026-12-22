@@ -46,8 +46,9 @@ async def test_exact_18_core_tables_and_extensions_exist(db_session: AsyncSessio
     )
     tables = {row[0] for row in result.fetchall()}
     expected_ai_tables = {"ai_requests", "ai_replies", "case_context_items"}
-    assert tables == EXPECTED_CORE_TABLES | expected_ai_tables
-    assert len(tables) == 21
+    expected_platform_extensions = {"notifications"}
+    assert tables == EXPECTED_CORE_TABLES | expected_ai_tables | expected_platform_extensions
+    assert len(tables) == 22
 
     ext_result = await db_session.execute(
         text("SELECT extname FROM pg_extension WHERE extname IN ('citext','pgcrypto','btree_gin')")

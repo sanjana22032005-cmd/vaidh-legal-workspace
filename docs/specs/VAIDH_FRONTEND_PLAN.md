@@ -26,7 +26,7 @@
 
 ### 1.2 Gaps and conflicts to settle before or during the build
 
-1. **Next.js isn't available in Lovable.** Lovable builds React + TypeScript + Tailwind apps on TanStack Router/Start with Vite. I can meet the spec's actual intent: a client-side-only SPA, TypeScript strict, Tailwind, TipTap, PDF.js, no server routes, no server data fetching, no backend of its own. Routing and the build tool would differ from the spec. Everything under `features/` and `lib/` is framework-agnostic, so a later move to Next.js would only mean rewriting the thin route files. If Next.js is a hard requirement, the app needs building outside Lovable.
+1. **Frontend framework alignment.** This frontend uses React + TypeScript + Tailwind CSS on TanStack Router/Start with Vite rather than Next.js. It meets the specification's intent: a strict TypeScript interface with Tailwind, TipTap, PDF.js, and no standalone frontend backend. Everything under `features/` and `lib/` is framework-agnostic, so migrating routing later would only require replacing the thin route files.
 2. **The API contracts file is incomplete.** Its contents list sections 5–8 (WebSocket contract, critical behaviours incl. "section 6.8" AI demo scenarios, requirement mapping, implementation order), but the file ends after section 4.14 (`GET /health`). The architecture doc names the messages (`hello`, `ready`, `ops.submit`, `ack`, `nack`, `ops.applied`, `working_copy.reset`, `access.revoked`, `role.changed`, `ai.request.updated`) and close codes (`4401/4403/4404/4429`). It doesn't give the exact WebSocket URL or payloads. Until section 5 arrives, I'll build the REST transport and keep the WebSocket client as a typed stub.
 3. **No invitation link format is defined.** I4 takes a `token` in the body, but no doc says how the token reaches the browser. Proposal: an `/invite?token=…` route that reads the token and calls I4. The backend's email or link generator would need to match.
 4. **Dashboard scope.** There's no cross-case activity or summary endpoint (the activity feed is postponed, arch §12.3). The dashboard will use only C1 (cases with `my_role`) and A3 (memberships, firm), so nothing is invented. Per-case counts like open reviews would need extra calls per document. I'll leave those out unless you want them.
@@ -154,7 +154,7 @@ Each stage ends with a typecheck, production build, navigation check and a spec-
 
 ## 5. Decisions needed
 
-1. **Stack:** accept Lovable's React + Vite + TanStack Router SPA in place of Next.js (everything else as specified), or build the Next.js version elsewhere.
+1. **Stack:** confirm React + Vite + TanStack Router SPA for the frontend alongside the FastAPI + PostgreSQL backend.
 2. **Missing API sections 5–8:** please share them if they exist, especially the WebSocket contract and the AI demo scenarios (§6.8).
 3. **Invitation link:** OK to use `/invite?token=…`?
 4. **Go-ahead for Stage 1.**

@@ -119,3 +119,70 @@ def test_verify_csrf_token_handles_non_ascii_safely() -> None:
     secret = "test-csrf-secret-key"
     assert verify_csrf_token(sid, "café", secret) is False
     assert verify_csrf_token(sid, "हिन्दी", secret) is False
+
+
+def test_production_settings_rejects_dev_defaults_and_insecure_urls() -> None:
+    with pytest.raises(ValueError) as exc_info:
+        Settings(
+            _env_file=None,
+            app_env="production",
+            demo_mode=True,
+            cookie_secure=False,
+            cors_origins="http://localhost:3000,*",
+            ai_provider="gemini",
+            gemini_api_key="",
+            google_client_id="cid.apps.googleusercontent.com",
+            google_client_secret="secret",
+            google_oauth_redirect_uri="http://127.0.0.1:3000/api/v1/auth/google/callback",
+        )
+    msg = str(exc_info.value)
+    assert "SESSION_SECRET" in msg
+    assert "MASTER_KEY_B64" in msg
+    assert "DATABASE_URL" in msg
+    assert "DEMO_MODE" in msg
+    assert "COOKIE_SECURE" in msg
+    assert "CORS_ORIGINS" in msg
+    assert "GOOGLE_OAUTH_REDIRECT_URI" in msg
+    assert "GEMINI_API_KEY" in msg
+
+
+def test_production_settings_accepts_hardened_configuration() -> None:
+    key = base64.b64encode(os.urandom(32)).decode("ascii")
+    s = Settings(
+        _env_file=None,
+        app_env="production",
+        demo_mode=False,
+        database_url="postgresql+asyncpg://vaidh_app:StrongUniqueDbPw9876@db.internal:5432/vaidh",
+        session_secret="p" * 48,
+        master_key_b64=key,
+        cookie_secure=True,
+        cors_origins="https://app.vaidh.example",
+        ai_provider="gemini",
+        gemini_api_key="real-key-placeholder-for-unit-validation-only",
+        google_client_id="cid.apps.googleusercontent.com",
+        google_client_secret="prod-secret-placeholder",
+        google_oauth_redirect_uri="https://app.vaidh.example/api/v1/auth/google/callback",
+        sentry_traces_sample_rate=0.1,
+    )
+    assert s.is_development is False
+    assert s.cookie_secure is True
+    assert s.sentry_traces_sample_rate == 0.1
+
+
+def test_test_database_guard_rejects_non_test_databases() -> None:
+    from tests.conftest import assert_safe_test_database_url
+
+    assert assert_safe_test_database_url(
+        "postgresql+asyncpg://vaidh:pw@127.0.0.1:5432/vaidh_test", app_env="test"
+    ).endswith("/vaidh_test")
+
+    for bad_db in ("vaidh", "postgres", "production_db"):
+        with pytest.raises(RuntimeError, match="Refusing to run destructive pytest fixtures"):
+            assert_safe_test_database_url(
+                f"postgresql+asyncpg://vaidh:pw@127.0.0.1:5432/{bad_db}", app_env="test"
+            )
+
+    with pytest.raises(RuntimeError, match="APP_ENV"):
+        assert_safe_test_database_url(
+            "postgresql+asyncpg://vaidh:pw@127.0.0.1:5432/vaidh_test", app_env="production"
+        )

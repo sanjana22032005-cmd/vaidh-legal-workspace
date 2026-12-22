@@ -5,12 +5,37 @@ from __future__ import annotations
 import base64
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlparse
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine.url import make_url
 
 _ROOT_DIR = Path(__file__).resolve().parents[2]
 _ENV_FILE = _ROOT_DIR / ".env"
+
+_DEV_SESSION_SECRETS = frozenset(
+    {
+        "dev-only-change-me-session-secret",
+        "replace-with-32-byte-hex-secret",
+        "changeme",
+    }
+)
+_DEV_DB_PASSWORDS = frozenset(
+    {
+        "vaidh_local_dev_password",
+        "replace-with-strong-password",
+        "changeme",
+        "postgres",
+    }
+)
+_DEV_SEED_PASSWORD = "VaidhLocal!2027"
+_LOCAL_HOSTNAMES = frozenset({"localhost", "127.0.0.1", "0.0.0.0", "::1"})
+
+
+def _is_placeholder(value: str) -> bool:
+    low = value.strip().lower()
+    return not low or low.startswith("replace-with-") or low in {"changeme", "todo"}
 
 
 class Settings(BaseSettings):
@@ -34,6 +59,8 @@ class Settings(BaseSettings):
     db_echo: bool = False
     db_pool_size: int = 10
     db_max_overflow: int = 10
+    db_pool_timeout: int = 30
+    db_pool_recycle: int = 1800
 
     session_secret: str = Field(default="dev-only-change-me-session-secret")
     master_key_b64: str = Field(default="")
@@ -45,7 +72,7 @@ class Settings(BaseSettings):
 
     sample_data_dir: str = "../Workspace_Assignment/sample_data"
     demo_mode: bool = True
-    seed_default_password: str = "VaidhLocal!2027"
+    seed_default_password: str = _DEV_SEED_PASSWORD
 
     # AI Assistant (optional real Gemini provider; defaults to deterministic DemoProvider).
     ai_provider: str = "demo"
@@ -63,6 +90,101 @@ class Settings(BaseSettings):
     # Optional Sentry error monitoring (backend DSN only).
     sentry_dsn: str = ""
     sentry_release: str = ""
+    sentry_traces_sample_rate: float = 0.0
+
+    @field_validator("sentry_traces_sample_rate")
+    @classmethod
+    def validate_traces_sample_rate(cls, value: float) -> float:
+        if not 0.0 <= value <= 1.0:
+            raise ValueError("SENTRY_TRACES_SAMPLE_RATE must be between 0.0 and 1.0")
+        return value
+
+    @model_validator(mode="after")
+    def validate_production_settings(self) -> Settings:
+        """Fail fast at startup if insecure development defaults are used in production."""
+        if self.is_development:
+            return self
+
+        errors: list[str] = []
+
+        if (
+            _is_placeholder(self.session_secret)
+            or self.session_secret.strip() in _DEV_SESSION_SECRETS
+            or len(self.session_secret.strip()) < 32
+        ):
+            errors.append(
+                "SESSION_SECRET must be a non-default secret of at least 32 characters"
+            )
+
+        if _is_placeholder(self.master_key_b64):
+            errors.append("MASTER_KEY_B64 must be configured in production")
+        else:
+            try:
+                key = base64.b64decode(self.master_key_b64.strip())
+                if len(key) != 32:
+                    errors.append("MASTER_KEY_B64 must decode to exactly 32 bytes")
+            except Exception:
+                errors.append("MASTER_KEY_B64 must be valid base64 encoding of 32 bytes")
+
+        try:
+            parsed_db = make_url(self.database_url)
+            db_pw = (parsed_db.password or "").strip()
+            if _is_placeholder(db_pw) or db_pw in _DEV_DB_PASSWORDS:
+                errors.append("DATABASE_URL must not use a default or placeholder password")
+        except Exception:
+            errors.append("DATABASE_URL could not be parsed")
+
+        if self.demo_mode:
+            errors.append("DEMO_MODE must be false in production")
+            if self.seed_default_password.strip() == _DEV_SEED_PASSWORD:
+                errors.append("SEED_DEFAULT_PASSWORD must not use the dev default in production")
+        elif (
+            "seed_default_password" in self.model_fields_set
+            and self.seed_default_password.strip() == _DEV_SEED_PASSWORD
+        ):
+            errors.append("SEED_DEFAULT_PASSWORD must not use the dev default in production")
+
+        if not self.cookie_secure:
+            errors.append("COOKIE_SECURE must be true in production")
+
+        origins = self.cors_origin_list
+        if not origins:
+            errors.append("CORS_ORIGINS must declare at least one explicit HTTPS origin")
+        for origin in origins:
+            if "*" in origin:
+                errors.append("CORS_ORIGINS must not contain wildcards with credentials enabled")
+                break
+            parsed = urlparse(origin)
+            if parsed.scheme != "https" or not parsed.hostname:
+                errors.append("CORS_ORIGINS entries must use https:// in production")
+                break
+            if parsed.hostname.lower() in _LOCAL_HOSTNAMES:
+                errors.append("CORS_ORIGINS must not allow localhost/127.0.0.1 in production")
+                break
+
+        has_google_id = bool(self.google_client_id.strip())
+        has_google_secret = bool(self.google_client_secret.strip())
+        if has_google_id != has_google_secret:
+            errors.append(
+                "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must both be set when OAuth is enabled"
+            )
+        if has_google_id and has_google_secret:
+            parsed_redir = urlparse(self.google_oauth_redirect_uri.strip())
+            if parsed_redir.scheme != "https" or not parsed_redir.hostname:
+                errors.append("GOOGLE_OAUTH_REDIRECT_URI must use https:// in production")
+            elif parsed_redir.hostname.lower() in _LOCAL_HOSTNAMES:
+                errors.append(
+                    "GOOGLE_OAUTH_REDIRECT_URI must not target localhost/127.0.0.1 in production"
+                )
+
+        if self.ai_provider == "gemini" and _is_placeholder(self.gemini_api_key):
+            errors.append("GEMINI_API_KEY must be configured when AI_PROVIDER=gemini in production")
+
+        if errors:
+            raise ValueError(
+                "Invalid production configuration:\n- " + "\n- ".join(errors)
+            )
+        return self
 
     @property
     def google_oauth_configured(self) -> bool:

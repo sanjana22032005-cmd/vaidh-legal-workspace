@@ -40,6 +40,16 @@ const SENSITIVE_KEYS = new Set([
   "body",
   "content",
   "plain_text",
+  "quote",
+  "text",
+  "blocks",
+  "search_text",
+  "original_filename",
+  "file_path",
+  "client_name",
+  "display_name",
+  "full_name",
+  "database_url",
 ]);
 
 const SECRET_VALUE_RE =
@@ -72,12 +82,16 @@ export function initFrontendSentry(): boolean {
   const release =
     ((import.meta.env["VITE_SENTRY_RELEASE"] as string | undefined) ?? "").trim() ||
     "vaidh-frontend@0.1.0";
+  const rawRate = Number.parseFloat(
+    ((import.meta.env["VITE_SENTRY_TRACES_SAMPLE_RATE"] as string | undefined) ?? "0").trim(),
+  );
+  const tracesSampleRate = Number.isFinite(rawRate) ? Math.max(0, Math.min(1, rawRate)) : 0;
 
   Sentry.init({
     dsn,
     environment,
     release,
-    tracesSampleRate: 0,
+    tracesSampleRate,
     dataCollection: {
       userInfo: false,
       cookies: false,

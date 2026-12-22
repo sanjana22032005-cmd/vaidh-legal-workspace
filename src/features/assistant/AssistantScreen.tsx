@@ -323,7 +323,7 @@ export function AssistantScreen() {
       </div>
 
       {statusData?.free_tier_privacy_notice ? (
-        <InlineNotice kind="problem" className="mt-5">
+        <InlineNotice kind="warning" className="mt-5">
           {statusData.free_tier_privacy_notice}
         </InlineNotice>
       ) : null}

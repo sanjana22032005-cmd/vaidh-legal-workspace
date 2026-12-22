@@ -2031,6 +2031,27 @@ async def create_comment(
         },
         ip=ip,
     )
+    from app.modules.platform.service import notify_case_members
+
+    await notify_case_members(
+        session,
+        firm_id=access.user.firm_id,
+        case_id=access.case.id,
+        actor_user_id=access.user.id,
+        kind="comment",
+        title=(
+            f"{access.user.display_name} replied to a comment"
+            if comment.parent_comment_id is not None
+            else f"{access.user.display_name} commented on {doc.title}"
+        ),
+        body=f"New comment on branch {branch.name}.",
+        target={
+            "type": "document",
+            "caseId": str(access.case.id),
+            "documentId": str(doc.id),
+            "branchId": str(branch.id),
+        },
+    )
     concurrent_replay = await store_idempotency_key(
         session,
         user_id=access.user.id,

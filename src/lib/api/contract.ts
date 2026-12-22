@@ -62,6 +62,7 @@ import type {
   SaveVersionRequest,
   SaveVersionResponse,
   WorkingCopy,
+  ActivityEvent,
   AuditEvent,
   AuditQuery,
   CreateInvitationRequest,
@@ -169,6 +170,11 @@ export interface InvitationsApi {
 export interface AuditApi {
   /** AU1 · GET /cases/{case_id}/audit (audit.read). Read-only: no write endpoint exists. */
   list(caseId: Uuid, query?: AuditQuery, options?: CallOptions): Promise<Page<AuditEvent>>;
+}
+
+export interface ActivityApi {
+  /** GET /activity — authorized cross-case recent activity derived from audit_log. */
+  list(query?: { limit?: number; cursor?: string }, options?: CallOptions): Promise<Page<ActivityEvent>>;
 }
 
 export interface WorkspaceApi {
@@ -407,6 +413,7 @@ export interface VaidhApi {
   members: MembersApi;
   invitations: InvitationsApi;
   audit: AuditApi;
+  activity: ActivityApi;
   workspace: WorkspaceApi;
   sources: SourcesApi;
   documents: DocumentsApi;

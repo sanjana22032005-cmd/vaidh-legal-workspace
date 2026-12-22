@@ -86,15 +86,56 @@ export function useNotifications() {
     }
   }, [userId]);
 
+  const markUnread = useCallback(
+    async (id: string): Promise<boolean> => {
+      if (snapshot.userId !== userId || !source.markUnread) return false;
+      set({
+        ...snapshot,
+        items: snapshot.items.map((item) => (item.id === id ? { ...item, read: false } : item)),
+      });
+      try {
+        await source.markUnread(userId, id);
+        return true;
+      } catch {
+        void load(userId);
+        return false;
+      }
+    },
+    [userId],
+  );
+
+  const remove = useCallback(
+    async (id: string): Promise<boolean> => {
+      if (snapshot.userId !== userId || !source.remove) return false;
+      set({
+        ...snapshot,
+        items: snapshot.items.filter((item) => item.id !== id),
+      });
+      try {
+        await source.remove(userId, id);
+        return true;
+      } catch {
+        void load(userId);
+        return false;
+      }
+    },
+    [userId],
+  );
+
   const items = mine ? state.items : [];
   return {
     available: source.available,
+    isSample: Boolean(source.isSample),
+    canMarkUnread: Boolean(source.markUnread),
+    canDelete: Boolean(source.remove),
     status: !source.available ? ("ready" as const) : mine && state.status !== "idle" ? state.status : ("loading" as const),
     items,
     unread: unreadCount(items),
     error: mine ? state.error : null,
     reload,
     markRead,
+    markUnread,
     markAllRead,
+    remove,
   };
 }

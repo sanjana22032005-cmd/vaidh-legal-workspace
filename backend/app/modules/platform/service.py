@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.core.ids import uuid7
-from app.modules.platform.models import AuditLog, IdempotencyKey
+from app.modules.platform.models import AuditLog, IdempotencyKey, Notification
 
 # Maximum JSON payload size enforced by ck_audit_log_details_object_size (4 kB).
 _SAFE_DETAIL_KEY_LIMIT = 4096
@@ -83,6 +83,73 @@ async def write_audit_event(
     )
     session.add(entry)
     return entry
+
+
+async def create_notification(
+    session: AsyncSession,
+    *,
+    firm_id: uuid.UUID,
+    user_id: uuid.UUID,
+    kind: str,
+    title: str,
+    body: str,
+    case_id: uuid.UUID | None = None,
+    target: dict[str, Any] | None = None,
+) -> Notification:
+    """Persist a single firm- and user-scoped notification inside the current transaction."""
+    row = Notification(
+        id=uuid7(),
+        firm_id=firm_id,
+        user_id=user_id,
+        case_id=case_id,
+        kind=kind,
+        title=title.strip()[:240] or "Update",
+        body=body.strip()[:1000],
+        target=target,
+    )
+    session.add(row)
+    return row
+
+
+async def notify_case_members(
+    session: AsyncSession,
+    *,
+    firm_id: uuid.UUID,
+    case_id: uuid.UUID,
+    kind: str,
+    title: str,
+    body: str,
+    actor_user_id: uuid.UUID | None = None,
+    roles: set[str] | None = None,
+    target: dict[str, Any] | None = None,
+) -> int:
+    """Create notifications for active members of a case (same firm, excluding actor)."""
+    from app.modules.identity.models import CaseMembership
+
+    stmt = select(CaseMembership.user_id).where(
+        CaseMembership.case_id == case_id,
+        CaseMembership.firm_id == firm_id,
+        CaseMembership.status == "active",
+    )
+    if roles:
+        stmt = stmt.where(CaseMembership.role.in_(sorted(roles)))
+    recipient_ids = list((await session.scalars(stmt)).all())
+    created = 0
+    for uid in recipient_ids:
+        if actor_user_id is not None and uid == actor_user_id:
+            continue
+        await create_notification(
+            session,
+            firm_id=firm_id,
+            user_id=uid,
+            case_id=case_id,
+            kind=kind,
+            title=title,
+            body=body,
+            target=target,
+        )
+        created += 1
+    return created
 
 
 def require_idempotency_key(raw_key: str | None) -> str:
