@@ -1,22 +1,29 @@
-<div align="center">
+# ⚖️ VAIDH Legal Workspace — Collaborative Legal Document Platform
 
-<img src="docs/assets/vaidh-banner.jpg" alt="VAIDH Legal Workspace" width="100%" />
+<p align="center">
+  <img src="https://img.shields.io/badge/PYTHON-3.12+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12+" />
+  <img src="https://img.shields.io/badge/FASTAPI-ASYNC-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/REACT-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React 19" />
+  <img src="https://img.shields.io/badge/GEMINI-3.5%20FLASH%20LITE-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Google Gemini" />
+</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/DATABASE-POSTGRESQL%2016-336791?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL 16" />
+  <img src="https://img.shields.io/badge/ENCRYPTION-AES--256--GCM-173A2F?style=for-the-badge" alt="AES-256-GCM" />
+  <img src="https://img.shields.io/badge/REAL--TIME-WEBSOCKETS-0F172A?style=for-the-badge" alt="WebSockets" />
+</p>
 
-# VAIDH Legal Workspace
+**VAIDH Legal Workspace** is a secure, multi-tenant **Legal Document Management & Collaborative Drafting Platform** built with **React 19**, **TypeScript**, **FastAPI**, **PostgreSQL 16**, **TipTap**, and **Google Gemini**. The platform combines **strict firm- and case-level isolation**, **AES-256-GCM encrypted source vaults**, **real-time WebSocket editing with conflict detection**, **immutable Git-style revisions and atomic three-way merges**, **tri-state evidence verification**, and **proposal-only AI drafting assistance** under partner-governed approvals.
 
-**Secure, multi-tenant legal document management, real-time collaborative drafting, evidence verification, and partner-governed approvals.**
+🚀 [**Live Demo — Open VAIDH**](https://vaidh-legal-workspace.vercel.app) | [**GitHub Repository**](https://github.com/sanjana22032005-cmd/vaidh-legal-workspace) | [**API Health**](https://vaidh-legal-workspace.onrender.com/api/v1/health)
 
-[![React 19](https://img.shields.io/badge/React-19-102A22?style=flat-square&logo=react&logoColor=F7F5EF)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-102A22?style=flat-square&logo=typescript&logoColor=F7F5EF)](https://www.typescriptlang.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.12+-173A2F?style=flat-square&logo=fastapi&logoColor=F7F5EF)](https://fastapi.tiangolo.com/)
-[![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-173A2F?style=flat-square&logo=postgresql&logoColor=F7F5EF)](https://www.postgresql.org/)
-[![Gemini AI](https://img.shields.io/badge/AI-Gemini%20%7C%20Demo%20Mode-B89652?style=flat-square&logo=googlegemini&logoColor=102A22)](https://ai.google.dev/)
-[![Frontend](https://img.shields.io/badge/Frontend-Vercel-0F172A?style=flat-square&logo=vercel&logoColor=white)](https://vaidh-legal-workspace.vercel.app)
-[![Backend](https://img.shields.io/badge/Backend-Render-0F172A?style=flat-square&logo=render&logoColor=white)](https://vaidh-legal-workspace.onrender.com/api/v1/health)
-
-[**Live App**](https://vaidh-legal-workspace.vercel.app) · [**API Health**](https://vaidh-legal-workspace.onrender.com/api/v1/health) · [**Architecture**](#architecture) · [**Local Setup**](#local-setup) · [**Security**](#security-and-encryption)
-
-</div>
+<p>
+  <a href="https://vaidh-legal-workspace.vercel.app">
+    <img src="https://img.shields.io/badge/LIVE%20DEMO-VERCEL-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo Vercel" />
+  </a>
+  <a href="https://vaidh-legal-workspace.onrender.com/api/v1/health">
+    <img src="https://img.shields.io/badge/BACKEND%20API-RENDER-46E3B7?style=for-the-badge&logo=render&logoColor=102A22" alt="Backend API Render" />
+  </a>
+</p>
 
 ---
 
